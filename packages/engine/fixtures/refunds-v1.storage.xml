@@ -1,0 +1,18 @@
+<h1>Refunds</h1>
+<p>Customers can request a <strong>full refund</strong> within 14 days of purchase. See the <a href="https://acme.atlassian.net/wiki/spaces/KB/pages/1002/Billing+FAQ">billing FAQ</a>.</p>
+<ac:structured-macro ac:name="info" ac:schema-version="1"><ac:rich-text-body><p>Refunds are paid to the original payment method within 5-10 business days.</p></ac:rich-text-body></ac:structured-macro>
+<h2>Refund windows by plan</h2>
+<table data-layout="default"><colgroup><col /><col /></colgroup><tbody>
+<tr><th><p>Plan</p></th><th><p>Refund window</p></th></tr>
+<tr><td><p>Monthly</p></td><td><p>14 days</p></td></tr>
+<tr><td><p>Annual</p></td><td><p>30&nbsp;days</p></td></tr>
+</tbody></table>
+<h2>How to request a refund</h2>
+<ol><li><p>Open Billing.</p></li><li><p>Select the invoice.</p><ol><li><p>Check the date is within the window.</p></li></ol></li><li><p>Click Request refund. Contact <ac:link><ri:user ri:account-id="abc" /></ac:link>Billing Team if it fails.</p></li></ol>
+<ac:structured-macro ac:name="expand"><ac:parameter ac:name="title">Exceptions</ac:parameter><ac:rich-text-body><ul><li><p>Add-ons are not refundable.</p></li></ul></ac:rich-text-body></ac:structured-macro>
+<p>Related: <ac:link><ri:page ri:space-key="KB" ri:content-title="Plan limits" /><ac:plain-text-link-body><![CDATA[Plan limits]]></ac:plain-text-link-body></ac:link><br />Last reviewed <time datetime="2025-11-12" /> <ac:structured-macro ac:name="status"><ac:parameter ac:name="title">CURRENT</ac:parameter></ac:structured-macro></p>
+<!-- comment -->
+<ac:structured-macro ac:name="code"><ac:plain-text-body><![CDATA[REFUND_WINDOW=14]]></ac:plain-text-body></ac:structured-macro>
+<ac:task-list><ac:task><ac:task-id>1</ac:task-id><ac:task-status>incomplete</ac:task-status><ac:task-body>Review quarterly</ac:task-body></ac:task></ac:task-list>
+<hr />
+<div><p>Footer &amp; notes &#8212; &#x41;BC &bogus;</p></div>

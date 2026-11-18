@@ -1,0 +1,70 @@
+{
+  "type": "doc",
+  "version": 1,
+  "content": [
+    { "type": "heading", "attrs": { "level": 1 }, "content": [{ "type": "text", "text": "Refunds" }] },
+    { "type": "paragraph", "content": [
+      { "type": "text", "text": "Customers can request a " },
+      { "type": "text", "text": "full refund", "marks": [{ "type": "strong" }] },
+      { "type": "text", "text": " within 14 days of purchase. See the " },
+      { "type": "text", "text": "billing FAQ", "marks": [{ "type": "link", "attrs": { "href": "https://acme.atlassian.net/wiki/spaces/KB/pages/1002/Billing+FAQ" } }] },
+      { "type": "text", "text": "." }
+    ] },
+    { "type": "panel", "attrs": { "panelType": "info" }, "content": [
+      { "type": "paragraph", "content": [{ "type": "text", "text": "Refunds are paid to the original payment method within 5-10 business days." }] }
+    ] },
+    { "type": "heading", "attrs": { "level": 2 }, "content": [{ "type": "text", "text": "Refund windows by plan" }] },
+    { "type": "table", "content": [
+      { "type": "tableRow", "content": [
+        { "type": "tableHeader", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Plan" }] }] },
+        { "type": "tableHeader", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Refund window" }] }] }
+      ] },
+      { "type": "tableRow", "content": [
+        { "type": "tableCell", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Monthly" }] }] },
+        { "type": "tableCell", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "14 days" }] }] }
+      ] },
+      { "type": "tableRow", "content": [
+        { "type": "tableCell", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Annual" }] }] },
+        { "type": "tableCell", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "30 days" }] }] }
+      ] }
+    ] },
+    { "type": "heading", "attrs": { "level": 2 }, "content": [{ "type": "text", "text": "How to request a refund" }] },
+    { "type": "orderedList", "attrs": { "order": 1 }, "content": [
+      { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Open Billing." }] }] },
+      { "type": "listItem", "content": [
+        { "type": "paragraph", "content": [{ "type": "text", "text": "Select the invoice." }] },
+        { "type": "orderedList", "content": [
+          { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Check the date is within the window." }] }] }
+        ] }
+      ] },
+      { "type": "listItem", "content": [{ "type": "paragraph", "content": [
+        { "type": "text", "text": "Click Request refund. Contact " },
+        { "type": "mention", "attrs": { "id": "abc", "text": "@Billing Team" } },
+        { "type": "text", "text": " if it fails" },
+        { "type": "emoji", "attrs": { "shortName": ":smile:" } },
+        { "type": "text", "text": "." }
+      ] }] }
+    ] },
+    { "type": "expand", "attrs": { "title": "Exceptions" }, "content": [
+      { "type": "bulletList", "content": [
+        { "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "Add-ons are not refundable." }] }] }
+      ] }
+    ] },
+    { "type": "paragraph", "content": [
+      { "type": "text", "text": "Related: " },
+      { "type": "inlineCard", "attrs": { "url": "https://acme.atlassian.net/wiki/spaces/KB/pages/1003/Plan+limits" } },
+      { "type": "hardBreak" },
+      { "type": "text", "text": "Last reviewed " },
+      { "type": "date", "attrs": { "timestamp": "1762905600000" } },
+      { "type": "text", "text": " " },
+      { "type": "status", "attrs": { "text": "CURRENT", "color": "green" } }
+    ] },
+    { "type": "rule" },
+    { "type": "codeBlock", "attrs": { "language": "text" }, "content": [{ "type": "text", "text": "REFUND_WINDOW=14" }] },
+    { "type": "blockCard", "attrs": { "url": "https://acme.atlassian.net/wiki/x/AbCd" } },
+    { "type": "taskList", "content": [
+      { "type": "taskItem", "content": [{ "type": "text", "text": "Review quarterly" }] }
+    ] },
+    { "type": "mediaSingle", "content": [{ "type": "media", "attrs": { "id": "m1" } }] }
+  ]
+}
