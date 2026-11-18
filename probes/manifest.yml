@@ -1,0 +1,46 @@
+# Phase 0 probe app. Throwaway; see docs/PLATFORM.md. `forge register` replaces the app id.
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs22.x
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
+modules:
+  trigger:
+    - key: page-events
+      function: on-event
+      events:
+        - avi:confluence:created:page
+        - avi:confluence:updated:page
+        - avi:confluence:published:page
+    - key: comment-events
+      function: on-event
+      events:
+        - avi:jira:commented:issue
+  webtrigger:
+    - key: probe
+      function: probe
+  llm:
+    - key: llm
+      model:
+        - claude
+  sql:
+    - key: main
+      engine: mysql
+  function:
+    - key: on-event
+      handler: index.onEvent
+    - key: probe
+      handler: index.probe
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
+    - read:servicedesk-request
+    - write:servicedesk-request
+    - read:page:confluence
+    - read:confluence-content.all

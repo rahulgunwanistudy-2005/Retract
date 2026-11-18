@@ -57,3 +57,14 @@ the same order with synthetic timestamps.
 The prompt's tagline says "37 customers". In the seeded scenario, 37 comments land in the wrong
 window, but only 22 are Exact or Probable exposures (plus 4 held as Possible). The README, video
 and Devpost will quote the number the product actually shows on the recorded run.
+
+## D11 (19 Nov 2026): Discover the Forge LLM model at runtime
+`@forge/llm` exposes `list()`. The backend picks an active model by family and caches the choice,
+instead of hard-coding an ID that may be renamed or deprecated ("model not allowed").
+
+## D12 (19 Nov 2026): Marketplace, if pursued, is a paid listing
+Docs: multi-app apps with a required product can only be listed as paid apps. The judge build is
+an unlicensed, unlisted app ID shared by installation link, so the submission is unaffected.
+
+## D13 (19 Nov 2026): Pin Node 24.22.3
+Forge CLI 15.1.0 refuses Node 24.19. `.nvmrc` pins 24.22.3 (installed via nvm, not the system default).

@@ -1,0 +1,13 @@
+{
+  "name": "retract-probes",
+  "private": true,
+  "description": "Throwaway Phase 0 platform probes for Retract. Not shipped.",
+  "license": "MIT",
+  "dependencies": {
+    "@forge/api": "8.5.0",
+    "@forge/kvs": "2.1.2",
+    "@forge/llm": "1.0.10",
+    "@forge/sql": "4.0.10"
+  },
+  "devDependencies": { "typescript": "^5.9.3" }
+}

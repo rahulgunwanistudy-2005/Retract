@@ -17,6 +17,7 @@
     "coverage": "npm run coverage --workspaces --if-present"
   },
   "devDependencies": {
+    "@forge/cli": "^15.1.0",
     "tsx": "^4.23.15"
   }
 }
