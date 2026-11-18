@@ -5,11 +5,18 @@
   "description": "Forge app that finds the customers who were told a claim you later corrected.",
   "license": "MIT",
   "type": "module",
-  "workspaces": ["packages/*"],
-  "engines": { "node": ">=22" },
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "coverage": "npm run coverage --workspaces --if-present"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
   }
 }

@@ -92,8 +92,8 @@ describe('extractClaims', () => {
     expect(c.subject).toBe('full refund');
     expect(c.attribute).toBe('duration');
     expect(c.subjectTerms).toEqual([
-      { term: 'full', weight: 1 },
       { term: 'refund', weight: 1 },
+      { term: 'full', weight: 0.5 },
     ]);
     expect(c.context).toEqual(['Refunds']);
     expect(c.confidence).toBeGreaterThan(0.9);
@@ -176,5 +176,17 @@ describe('helpers', () => {
     expect(subjectFor('30 days refund window applies.', v, b!).subject).toBe('refund window');
     const v2 = { ...v, start: 3, end: 10 };
     expect(subjectFor('of 30 days.', v2, b!).subject).toBe('');
+  });
+});
+
+describe('table subjects where the header is the unit', () => {
+  it('makes the row label the primary subject term', () => {
+    const { claims } = extractClaims(
+      diffBlocks(blocks('# Plan limits', [['Plan', 'Users'], ['Standard', '5']]), blocks('# Plan limits', [['Plan', 'Users'], ['Standard', '10']])),
+    );
+    expect(claims[0]?.oldValue?.key).toBe('qty:user:5');
+    expect(claims[0]?.subject).toBe('users (standard)');
+    expect(claims[0]?.subjectTerms.find((t) => t.term === 'standard')?.weight).toBe(1);
+    expect(claims[0]?.subjectTerms.find((t) => t.term === 'user')?.weight).toBe(0.5);
   });
 });

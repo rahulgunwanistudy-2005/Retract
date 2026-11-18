@@ -24,3 +24,36 @@ Forge SQL (`comment_value.value_key`) with an equality lookup.
 ## D5 (19 Nov 2026): Matching tiers are computed by a pure function over a feature vector
 `scoreCandidate(features, thresholds) -> {tier, score, reasons}`. The same function runs in the
 backend, the eval script, and the bench, so eval numbers describe exactly what ships.
+
+## D6 (19 Nov 2026): Tier on weighted subject-term coverage; BM25 is a ranking feature
+The first eval run tiered on BM25 normalised against an ideal document. Probable recall was 25%:
+a rare modifier in the subject ("full" in "full refund") dominated the ideal score, so comments
+that said "refund ... 30 days" scored low. Two changes fixed it without hurting precision:
+- The head noun of the subject run weighs 1; modifiers and heading terms weigh 0.5.
+- `subject_score` is the weighted share of subject terms present (no IDF). `subject_bm25` is still
+  computed from `comment_term`/`term_stat`, stored in `features_json`, and used to order results.
+Coverage is also easier to explain in the evidence card ("mentions refund, not window").
+
+## D7 (19 Nov 2026): Thresholds theta1 = 0.4, theta2 = 0.5, k = 8
+`eval/tune.ts` (constrained grid search) and `eval/sweep.ts` show a Probable plateau for theta1 in
+[0.3, 0.5] at theta2 = 0.5, k = 8; 0.2 admits a false alarm ("reset passwords for 5 users") and 0.55
+drops recall to 6/15. theta1 is set to the middle of the plateau for margin.
+**Caveat, stated everywhere we quote numbers:** the eval set is the demo scenario (54 comments,
+hand-written by the developer, same person who wrote the matcher). It is a regression gate, not a
+benchmark. A held-out set written by someone else is on the Phase 5 list.
+
+## D8 (19 Nov 2026): A third candidate source (subject terms) feeds the Possible tier
+The prompt lists two candidate lookups (page links, old value). Possible ("subject only, no
+value or link evidence") can never be reached from those two, so candidate generation also
+looks up primary subject terms in `comment_term` inside the window, capped at 500 rows.
+
+## D9 (19 Nov 2026): The seeder relies on real posting order, not backdated timestamps
+Jira and Confluence stamp comments and versions with server time; they cannot be backdated.
+The seeder therefore posts in scenario order (articles v1, "before" comments, Refunds v2,
+"wrong" comments), and the wrong window falls out of real timestamps. The offline eval replays
+the same order with synthetic timestamps.
+
+## D10 (19 Nov 2026): The tagline number must come from a real run
+The prompt's tagline says "37 customers". In the seeded scenario, 37 comments land in the wrong
+window, but only 22 are Exact or Probable exposures (plus 4 held as Possible). The README, video
+and Devpost will quote the number the product actually shows on the recorded run.

@@ -9,7 +9,7 @@
  */
 import type { Block } from './adf.js';
 import type { SentenceChange } from './diff.js';
-import { STOPWORDS, contentTerms, tokenize } from './text.js';
+import { STOPWORDS, contentTerms, stem, tokenize } from './text.js';
 import { extractValues, fullKey, type ValueKind, type ValueOptions, type ValueToken } from './values.js';
 
 export type ClaimKind = ValueKind | 'qualifier' | 'negation' | 'statement';
@@ -188,8 +188,13 @@ export function subjectFor(sentence: string, value: ValueToken | null, block: Bl
     const cell = block.cells.find((c) => c.text.length > 0 && value.raw.length > 0 && c.text.includes(value.raw.trim()));
     const label = block.cells[0]?.text ?? '';
     if (cell?.header) {
-      add(cell.header, 1);
-      if (label && label !== cell.text) add(label, 0.5);
+      // "Users: 5" -- the header is the value's own unit, so the row label ("Standard") is what
+      // distinguishes this claim from any other "5 users".
+      const unit = value.kind === 'quantity' ? value.key.split(':')[1] ?? '' : '';
+      const headerIsUnit = unit !== '' && contentTerms(cell.header).includes(stem(unit));
+      const hasLabel = label !== '' && label !== cell.text;
+      add(cell.header, headerIsUnit && hasLabel ? 0.5 : 1);
+      if (hasLabel) add(label, headerIsUnit ? 1 : 0.5);
       add(heading, 0.5);
       const subject = (label && label !== cell.text ? `${cell.header} (${label})` : cell.header).toLowerCase();
       return { subject, attribute: cell.header, terms: toTerms(weights) };
@@ -206,7 +211,12 @@ export function subjectFor(sentence: string, value: ValueToken | null, block: Bl
   } else {
     phrase = toks.filter((t) => t.kind === 'word' && !STOPWORDS.has(t.lower) && !NEGATIONS.has(t.lower)).slice(0, 4).map((t) => t.text);
   }
-  add(phrase.join(' '), 1);
+  // Head noun (last word of the run) is the subject; earlier words are modifiers ("full refund").
+  // Negation claims have no value anchor, so every picked word counts fully.
+  if (value && phrase.length > 1) {
+    add(phrase.slice(0, -1).join(' '), 0.5);
+    add(phrase[phrase.length - 1]!, 1);
+  } else add(phrase.join(' '), 1);
   add(heading, 0.5);
   if (weights.size === 0) add(sentence, 0.5);
   return { subject: phrase.join(' ').toLowerCase(), attribute: null, terms: toTerms(weights) };
