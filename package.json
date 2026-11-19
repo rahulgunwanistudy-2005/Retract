@@ -12,12 +12,30 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "npm run test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present",
-    "coverage": "npm run coverage --workspaces --if-present"
+    "build:engine": "npm run build -w @retract/engine",
+    "build:ui": "npm run build -w @retract/ui",
+    "build": "npm run build:engine && npm run build:ui --if-present",
+    "test": "npm run build:engine && vitest run && npm run test -w @retract/engine",
+    "test:engine": "npm run test -w @retract/engine",
+    "test:backend": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit && npm run typecheck -w @retract/engine",
+    "eval": "tsx eval/offline.ts",
+    "bench": "tsx scripts/bench.ts",
+    "lint:forge": "forge lint"
   },
   "devDependencies": {
     "@forge/cli": "^15.1.0",
+    "mysql2": "^3.24.6",
     "tsx": "^4.23.15"
+  },
+  "dependencies": {
+    "@forge/api": "8.5.0",
+    "@forge/events": "3.0.10",
+    "@forge/kvs": "2.1.2",
+    "@forge/llm": "1.0.10",
+    "@forge/realtime": "1.0.3",
+    "@forge/resolver": "2.0.2",
+    "@forge/sql": "4.0.10",
+    "@retract/engine": "0.1.0"
   }
 }
