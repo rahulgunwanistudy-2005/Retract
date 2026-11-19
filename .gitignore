@@ -7,3 +7,4 @@ coverage/
 .DS_Store
 static/*/build/
 eval/out/
+.preview/

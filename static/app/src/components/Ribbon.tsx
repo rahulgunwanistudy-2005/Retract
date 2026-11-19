@@ -10,9 +10,9 @@ import type { ExposureView, Tier, VersionMark } from '../types';
 
 const TICK_HEIGHT: Record<Tier, number> = { exact: 40, probable: 28, possible: 16 };
 const TICK_COLOR: Record<Tier, string> = {
-  exact: token('color.icon.danger'),
-  probable: token('color.icon.warning'),
-  possible: token('color.icon.discovery'),
+  exact: token('color.icon.danger', '#c9372c'),
+  probable: token('color.icon.warning', '#e56910'),
+  possible: token('color.icon.discovery', '#8270db'),
 };
 
 export interface RibbonProps {
@@ -43,13 +43,13 @@ export function Ribbon({ wrongSinceAt, wrongSinceVersion, correctedAt, versions,
     <Stack space="space.100">
       <div style={{ position: 'relative', height: 112 }} role="group" aria-label="Wrong window">
         <div className="rt-band" style={{ left: pos(from), width: `calc(${pos(to)} - ${pos(from)})` }} aria-hidden="true" />
-        <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: '50%', height: 2, background: token('color.border.bold') }} />
+        <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: '50%', height: 2, background: token('color.border.bold', '#758195') }} />
         {shown.map((v) => {
           const key = v.number === wrongSinceVersion || v.number === correctionVersion;
           return (
             <div key={v.number} aria-hidden="true" style={{ position: 'absolute', left: pos(Date.parse(v.createdAt)), top: '50%', transform: 'translateX(-50%)', textAlign: 'center' }}>
-              <div style={{ width: 2, height: key ? 14 : 8, margin: '0 auto', background: token(key ? 'color.border.bold' : 'color.border') }} />
-              <span style={{ font: token('font.body.small'), fontWeight: key ? 653 : 400, color: token(key ? 'color.text' : 'color.text.subtlest') }}>v{v.number}</span>
+              <div style={{ width: 2, height: key ? 14 : 8, margin: '0 auto', background: key ? token('color.border.bold', '#758195') : token('color.border', '#091e4224') }} />
+              <span style={{ font: token('font.body.small', '400 12px/16px ui-sans-serif, system-ui, sans-serif'), padding: '0 2px', background: token('elevation.surface', '#fff'), color: key ? token('color.text', '#172b4d') : token('color.text.subtlest', '#626f86') }}>{key ? <strong>v{v.number}</strong> : `v${v.number}`}</span>
             </div>
           );
         })}
@@ -62,7 +62,7 @@ export function Ribbon({ wrongSinceAt, wrongSinceVersion, correctedAt, versions,
             aria-label={`${e.issueKey}, ${TIER[e.tier]}, told ${dateTimeLabel(e.toldAt)}`}
             title={`${e.issueKey}: ${TIER[e.tier]}, ${dateTimeLabel(e.toldAt)}`}
             onClick={() => onSelect(e.id)}
-            style={{ left: pos(Date.parse(e.toldAt)), height: TICK_HEIGHT[e.tier], background: e.state === 'sent' ? token('color.icon.success') : TICK_COLOR[e.tier] }}
+            style={{ left: pos(Date.parse(e.toldAt)), height: TICK_HEIGHT[e.tier], background: e.state === 'sent' ? token('color.icon.success', '#6a9a23') : TICK_COLOR[e.tier] }}
           />
         ))}
       </div>
