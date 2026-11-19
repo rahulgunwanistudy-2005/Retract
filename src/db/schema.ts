@@ -1,6 +1,6 @@
 /**
  * Forge SQL schema. Each migration is one idempotent statement, run in order by
- * `migrationRunner` from an async consumer (src/consumers/migrate.ts).
+ * `ensureSchema()` (src/forge/wiring.ts) before the first query in each runtime.
  *
  * Rules from the platform: no foreign keys, no AUTO_INCREMENT (ids are BINARY(16) UUIDs or natural
  * keys), every query path has an index, one statement per query.
@@ -231,6 +231,11 @@ export const MIGRATIONS: ReadonlyArray<readonly [name: string, ddl: string]> = [
       label_plan_users VARCHAR(16) NULL,
       note VARCHAR(255) NOT NULL
     )`,
+  ],
+  [
+    // Candidate generation excludes corrections Retract posted itself by this column.
+    'v015_exposure_sent_index',
+    'CREATE INDEX IF NOT EXISTS idx_exposure_sent ON exposure (sent_comment_id)',
   ],
 ];
 

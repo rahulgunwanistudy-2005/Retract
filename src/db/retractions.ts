@@ -312,7 +312,7 @@ export async function editDraft(db: Db, id: string, draft: string, now: string):
 /** Comment ids Retract itself posted; never treated as exposures. */
 export async function sentCommentIds(db: Db, among: readonly string[]): Promise<Set<string>> {
   const out = new Set<string>();
-  for (const part of chunk(among, 400)) {
+  for (const part of chunk(among, 1000)) {
     const rows = await db.query<{ sent_comment_id: string }>(`SELECT sent_comment_id FROM exposure WHERE sent_comment_id IN (${placeholders(part.length)})`, part);
     for (const r of rows) out.add(r.sent_comment_id);
   }
@@ -323,4 +323,13 @@ export async function sentCommentIds(db: Db, among: readonly string[]): Promise<
 export async function stuckSends(db: Db, olderThan: string, limit = 50): Promise<Exposure[]> {
   const rows = await db.query<ExposureRow>(`SELECT ${ECOLS} FROM exposure WHERE state = 'sending' AND updated_at < ? ORDER BY updated_at LIMIT ${limit | 0}`, [toSqlTime(olderThan)]);
   return rows.map(toExposure);
+}
+
+/**
+ * Retention for exposures: once a decision is final (sent or dismissed) and the reply it quotes is
+ * older than the cutoff, drop the quoted evidence. The decision, draft and audit trail stay.
+ */
+export async function clearSettledEvidence(db: Db, cutoff: string): Promise<number> {
+  const res = await db.exec("UPDATE exposure SET evidence_json = NULL WHERE told_at < ? AND state IN ('sent', 'dismissed') AND evidence_json IS NOT NULL", [toSqlTime(cutoff)]);
+  return res.affectedRows;
 }

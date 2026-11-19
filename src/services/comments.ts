@@ -1,13 +1,15 @@
 /**
  * JSM comments -> searchable index. Runs asApp, only for opted-in projects.
  *
- * Privacy: the body is read, indexed (links, values, term counts) and discarded. Only +-240-char
- * windows around values and links are stored, and only for comments written by agents, which are
- * the only comments that can be exposures. Customer-written comments keep no text at all.
+ * Privacy: the body is read, indexed (links, values, term counts) and discarded. Only comments
+ * written on the organisation's behalf (agents, apps, automation) are indexed, because only they can
+ * be exposures; customer-written comments are not stored in any form. For indexed comments, only
+ * +-240-char windows around values (or the opening window) are kept as evidence.
  */
-import { classifyAuthor, evidenceSnippets, indexComment, type AuthorKind, type ValueOptions } from '@retract/engine';
-import { commentIdsForIssue, commentsOlderThan, indexCommentRow, removeComment, type CommentIndexRow, type IndexOutcome } from '../db/comments';
+import { classifyAuthor, evidenceSnippets, indexComment, isToldByUs, type AuthorKind, type ValueOptions } from '@retract/engine';
+import { commentIdsForIssue, commentsOlderThan, indexCommentRow, insertNewComments, rebuildStats, removeComment, type CommentIndexRow, type IndexOutcome } from '../db/comments';
 import { audit, createJob, getJob, updateJob } from '../db/ops';
+import { clearSettledEvidence } from '../db/retractions';
 import type { RequestComment } from '../platform/jira';
 import { CHANNEL } from '../platform/realtime';
 import { valueOptions } from '../platform/settings';
@@ -35,10 +37,9 @@ export function authorKindOf(c: RequestComment, reporterId: string | null): Auth
 export function toIndexRow(issue: IssueInfo, c: RequestComment, reporterId: string | null, values: ValueOptions): CommentIndexRow {
   const ic = indexComment(c.body, values);
   const authorKind = authorKindOf(c, reporterId);
-  const keepText = authorKind === 'agent' || authorKind === 'unknown';
   // Windows around each value; a comment with no values keeps only its opening window.
   const spans = ic.values.length ? ic.values.map((v) => ({ start: v.start, end: v.end })) : [{ start: 0, end: 0 }];
-  const snippets = keepText ? evidenceSnippets(ic.text, spans) : null;
+  const snippets = evidenceSnippets(ic.text, spans);
   return {
     commentId: c.id,
     issueId: issue.issueId,
@@ -70,15 +71,24 @@ export async function indexIssue(d: Deps, issue: IssueInfo, values?: ValueOption
   const [comments, reporterId] = await Promise.all([jira.allRequestComments(issue.issueKey), jira.requestReporter(issue.issueKey)]);
   const now = d.now();
   const result: IndexIssueResult = { indexed: 0, unchanged: 0, removed: 0 };
-  const seen = new Set<string>();
-  for (const c of comments) {
-    seen.add(c.id);
-    const outcome: IndexOutcome = await indexCommentRow(d.db, toIndexRow(issue, c, reporterId, opts), now);
+  const existing = new Set(await commentIdsForIssue(d.db, issue.issueId));
+  // Only comments told on the organisation's behalf are indexed; customer text is never stored.
+  const ours = comments.filter((c) => isToldByUs(authorKindOf(c, reporterId)));
+  const fresh: CommentIndexRow[] = [];
+  for (const c of ours) {
+    const row = toIndexRow(issue, c, reporterId, opts);
+    if (!existing.has(c.id)) {
+      fresh.push(row);
+      continue;
+    }
+    const outcome: IndexOutcome = await indexCommentRow(d.db, row, now);
     if (outcome === 'unchanged') result.unchanged++;
     else result.indexed++;
   }
-  for (const id of await commentIdsForIssue(d.db, issue.issueId)) {
-    if (!seen.has(id)) {
+  result.indexed += await insertNewComments(d.db, fresh, now);
+  const keep = new Set(ours.map((c) => c.id));
+  for (const id of existing) {
+    if (!keep.has(id)) {
       await removeComment(d.db, id);
       result.removed++;
     }
@@ -142,5 +152,11 @@ export async function purgeExpired(d: Deps, batch = 500): Promise<number> {
   const ids = await commentsOlderThan(d.db, cutoff, batch);
   for (const id of ids) await removeComment(d.db, id);
   if (ids.length === batch) await d.enqueue([{ type: 'retention' }]);
+  else {
+    // Settled exposures drop their quoted evidence on the same schedule as the index.
+    await clearSettledEvidence(d.db, cutoff);
+    // Recount BM25 statistics so drift from interrupted writes cannot build up.
+    await rebuildStats(d.db);
+  }
   return ids.length;
 }

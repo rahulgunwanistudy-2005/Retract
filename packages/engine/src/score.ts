@@ -64,6 +64,14 @@ export interface ScoreResult {
 
 const TOLD: ReadonlySet<AuthorKind> = new Set<AuthorKind>(['agent', 'app', 'automation']);
 
+/**
+ * Whether a comment can tell a customer something on the organisation's behalf. Only these are
+ * indexed: customer-written text is never stored, not even as terms or values.
+ */
+export function isToldByUs(kind: AuthorKind): boolean {
+  return TOLD.has(kind);
+}
+
 export function scoreExposure(f: ExposureFeatures, t: Thresholds = DEFAULT_THRESHOLDS): ScoreResult {
   const score = rankScore(f);
   if (!f.in_window) return { tier: null, score, reasons: ['outside_window'] };

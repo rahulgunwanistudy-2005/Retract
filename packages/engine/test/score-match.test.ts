@@ -131,8 +131,14 @@ describe('MemoryIndex', () => {
     const tiers = Object.fromEntries(r.exposures.map((e) => [e.commentId, e.tier]));
     expect(tiers).toEqual({ '1': 'exact', '2': 'probable', '6': 'possible' });
     const why = Object.fromEntries(r.excluded.map((e) => [e.commentId, e.reasons[0]]));
-    expect(why).toMatchObject({ '3': 'not_told_by_us', '4': 'value_weak_subject', '5': 'already_corrected', '8': 'not_public' });
-    expect(r.candidateCount).toBe(7); // comment 7 is outside the window; noise comments never become candidates
+    expect(why).toMatchObject({ '4': 'value_weak_subject', '5': 'already_corrected', '8': 'not_public' });
+    expect(r.candidateCount).toBe(6); // 3 is a customer (never indexed), 7 is outside the window, noise never matches
+  });
+
+  it('never stores customer-written comments', () => {
+    expect(index.size).toBe(37);
+    const r = index.match(target);
+    expect([...r.exposures, ...r.excluded].some((e) => e.commentId === '3')).toBe(false);
   });
 
   it('supports removal and re-adding', () => {

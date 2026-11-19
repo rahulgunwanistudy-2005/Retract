@@ -95,3 +95,18 @@ the known edge case; they would be treated as agents and are rare on a service d
 Retract never stores customer names, so the draft greets without a name and is the same for
 every request in a retraction; one LLM call per retraction instead of one per customer. The agent
 can personalise any draft before approving it.
+
+## D18 (19 Nov 2026): Customer-written comments are not indexed at all
+Only comments told on the organisation's behalf (agent, app, automation; `isToldByUs` in the
+engine) can be exposures, so only those are indexed. Customer comments used to get a metadata row
+plus terms and values for corpus statistics; now nothing about them is stored, not even terms.
+The offline eval is unchanged by this (same tiers, same misses), and the in-memory index applies
+the same rule so the eval and the SQL path cannot drift apart.
+
+## D19 (19 Nov 2026): Batched index writes for new comments
+Indexing one comment took about six single-row statements; against local TiDB that is roughly 9
+comments per second, which would make a 20,000-comment backfill take over half an hour.
+`insertNewComments` writes up to 50 new comments in one statement per table. Changed or deleted
+comments still go through the per-comment path, which removes children and keeps statistics exact.
+`rebuildStats` now runs after the daily retention purge so any drift from an interrupted batch is
+repaired within a day.

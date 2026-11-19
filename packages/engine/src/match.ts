@@ -12,6 +12,7 @@ import { linkTargetsPage } from './links.js';
 import {
   DEFAULT_THRESHOLDS,
   computeFeatures,
+  isToldByUs,
   scoreExposure,
   type CandidateComment,
   type CorpusStats,
@@ -62,6 +63,7 @@ export class MemoryIndex {
 
   add(c: StoredComment): void {
     if (this.docs.has(c.commentId)) this.remove(c.commentId);
+    if (!isToldByUs(c.authorKind)) return;
     this.docs.set(c.commentId, c);
     for (const t of c.terms.keys()) this.df.set(t, (this.df.get(t) ?? 0) + 1);
     this.totalLength += c.termCount;

@@ -3,7 +3,7 @@
  * comment_term (inverted index) and term_stat/corpus_stat (BM25 statistics).
  *
  * Forge SQL has no multi-statement transactions, so writes are ordered so that a crash leaves at
- * worst slightly stale statistics, which `rebuildStats` (run by reconcile) repairs.
+ * worst slightly stale statistics, which `rebuildStats` (run after the daily retention purge) repairs.
  */
 import type { AuthorKind, CandidateComment, CorpusStats, LinkKind, ParsedLink, ValueOptions } from '@retract/engine';
 import { extractValues } from '@retract/engine';
@@ -72,6 +72,43 @@ export async function indexCommentRow(db: Db, c: CommentIndexRow, now: string): 
   }
   await db.exec('INSERT INTO corpus_stat (id, doc_count, total_terms) VALUES (1, 1, ?) ON DUPLICATE KEY UPDATE doc_count = doc_count + 1, total_terms = total_terms + VALUES(total_terms)', [c.termCount]);
   return prev ? 'updated' : 'inserted';
+}
+
+/**
+ * Insert comments that are not in the index yet, in a fixed number of multi-row statements per
+ * batch instead of six per comment. The caller guarantees none of the ids exist (backfill and
+ * `indexIssue` check first); a duplicate is ignored rather than double-counted in the stats.
+ */
+export async function insertNewComments(db: Db, rows: readonly CommentIndexRow[], now: string): Promise<number> {
+  let inserted = 0;
+  for (const part of chunk(rows, 50)) {
+    const res = await db.exec(
+      `INSERT IGNORE INTO comment_doc (comment_id, issue_id, issue_key, project_id, created_at, author_id, author_kind, is_public, snippet_json, term_count, body_hash, indexed_at)
+       VALUES ${part.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}`,
+      part.flatMap((c) => [c.commentId, c.issueId, c.issueKey, c.projectId, toSqlTime(c.createdAt), c.authorId, c.authorKind, c.isPublic, c.snippets ? JSON.stringify(c.snippets) : null, c.termCount, c.bodyHash, toSqlTime(now)]),
+    );
+    if (res.affectedRows !== part.length) {
+      // Someone indexed one of these concurrently: fall back to the per-comment path for the batch.
+      const present = new Set((await db.query<{ comment_id: string }>(`SELECT comment_id FROM comment_doc WHERE comment_id IN (${placeholders(part.length)})`, part.map((c) => c.commentId))).map((r) => r.comment_id));
+      for (const c of part) if (!present.has(c.commentId)) await indexCommentRow(db, c, now);
+      continue;
+    }
+    const links = part.flatMap((c) => dedupeBy(c.links, (l) => l.pageId).map((l) => [c.commentId, l.pageId, l.kind, toSqlTime(c.createdAt)]));
+    for (const p of chunk(links, 200)) await db.exec(`INSERT IGNORE INTO comment_link (comment_id, page_id, link_kind, created_at) VALUES ${p.map(() => '(?, ?, ?, ?)').join(', ')}`, p.flat());
+    const values = part.flatMap((c) => dedupeBy(c.values, (v) => `${v.key}@${v.offset}`).map((v) => [c.commentId, v.key.slice(0, 255), v.kind, v.raw.slice(0, 255), v.offset, toSqlTime(c.createdAt)]));
+    for (const p of chunk(values, 200)) await db.exec(`INSERT IGNORE INTO comment_value (comment_id, value_key, value_kind, raw, char_offset, created_at) VALUES ${p.map(() => '(?, ?, ?, ?, ?, ?)').join(', ')}`, p.flat());
+    const terms = part.flatMap((c) => [...c.terms.entries()].filter(([t]) => t.length <= 64).map(([t, tf]) => [t, c.commentId, Math.min(tf, 32767), toSqlTime(c.createdAt)] as const));
+    for (const p of chunk(terms, 500)) await db.exec(`INSERT IGNORE INTO comment_term (term, comment_id, tf, created_at) VALUES ${p.map(() => '(?, ?, ?, ?)').join(', ')}`, p.flat());
+    const df = new Map<string, number>();
+    for (const [t] of terms) df.set(t, (df.get(t) ?? 0) + 1);
+    for (const p of chunk([...df], 500)) {
+      await db.exec(`INSERT INTO term_stat (term, df) VALUES ${p.map(() => '(?, ?)').join(', ')} ON DUPLICATE KEY UPDATE df = df + VALUES(df)`, p.flat());
+    }
+    const total = part.reduce((n, c) => n + c.termCount, 0);
+    await db.exec('INSERT INTO corpus_stat (id, doc_count, total_terms) VALUES (1, ?, ?) ON DUPLICATE KEY UPDATE doc_count = doc_count + VALUES(doc_count), total_terms = total_terms + VALUES(total_terms)', [part.length, total]);
+    inserted += part.length;
+  }
+  return inserted;
 }
 
 /** Remove a comment entirely (deleted in Jira, or purged by retention). */
@@ -152,27 +189,27 @@ export interface LoadedCandidate extends CandidateComment {
 /** Load the rows needed to score candidates. Values are re-read from evidence snippets for proximity. */
 export async function loadCandidates(db: Db, ids: readonly string[], subjectTerms: readonly string[], values: ValueOptions): Promise<LoadedCandidate[]> {
   const out: LoadedCandidate[] = [];
-  for (const part of chunk(ids, 400)) {
-    const docs = await db.query<{ comment_id: string; issue_key: string; created_at: unknown; author_kind: AuthorKind; is_public: number | boolean; snippet_json: string | null; term_count: number }>(
-      `SELECT comment_id, issue_key, created_at, author_kind, is_public, snippet_json, term_count FROM comment_doc WHERE comment_id IN (${placeholders(part.length)})`,
-      part,
-    );
-    const links = await db.query<{ comment_id: string; page_id: string; link_kind: LinkKind }>(
-      `SELECT comment_id, page_id, link_kind FROM comment_link WHERE comment_id IN (${placeholders(part.length)})`,
-      part,
-    );
-    const tfs = subjectTerms.length
-      ? await db.query<{ comment_id: string; term: string; tf: number }>(
-          `SELECT comment_id, term, tf FROM comment_term WHERE comment_id IN (${placeholders(part.length)}) AND term IN (${placeholders(subjectTerms.length)})`,
-          [...part, ...subjectTerms],
-        )
-      : [];
+  for (const part of chunk(ids, 1000)) {
+    // Independent reads: on Forge SQL each is its own request, so issue them together.
+    const [docs, links, tfs] = await Promise.all([
+      db.query<{ comment_id: string; issue_key: string; created_at: unknown; author_kind: AuthorKind; is_public: number | boolean; snippet_json: string | null; term_count: number }>(
+        `SELECT comment_id, issue_key, created_at, author_kind, is_public, snippet_json, term_count FROM comment_doc WHERE comment_id IN (${placeholders(part.length)})`,
+        part,
+      ),
+      db.query<{ comment_id: string; page_id: string; link_kind: LinkKind }>(`SELECT comment_id, page_id, link_kind FROM comment_link WHERE comment_id IN (${placeholders(part.length)})`, part),
+      subjectTerms.length
+        ? db.query<{ comment_id: string; term: string; tf: number }>(
+            `SELECT comment_id, term, tf FROM comment_term WHERE term IN (${placeholders(subjectTerms.length)}) AND comment_id IN (${placeholders(part.length)})`,
+            [...subjectTerms, ...part],
+          )
+        : Promise.resolve([] as Array<{ comment_id: string; term: string; tf: number }>),
+    ]);
+    const linksOf = groupBy(links, (l) => l.comment_id);
+    const tfsOf = groupBy(tfs, (t) => t.comment_id);
     for (const d of docs) {
       const snippets = d.snippet_json ? (JSON.parse(d.snippet_json) as Array<{ text: string; offset: number }>) : [];
       const text = snippets.map((s) => s.text).join(' ... ');
-      const parsedLinks: ParsedLink[] = links
-        .filter((l) => l.comment_id === d.comment_id)
-        .map((l) => ({ url: '', host: '', kind: l.link_kind, pageId: l.page_id, spaceKey: null, title: null }));
+      const parsedLinks: ParsedLink[] = (linksOf.get(d.comment_id) ?? []).map((l) => ({ url: '', host: '', kind: l.link_kind, pageId: l.page_id, spaceKey: null, title: null }));
       out.push({
         commentId: d.comment_id,
         issueKey: d.issue_key,
@@ -183,12 +220,23 @@ export async function loadCandidates(db: Db, ids: readonly string[], subjectTerm
         snippets,
         links: parsedLinks,
         values: extractValues(text, values),
-        terms: new Map(tfs.filter((t) => t.comment_id === d.comment_id).map((t) => [t.term, Number(t.tf)])),
+        terms: new Map((tfsOf.get(d.comment_id) ?? []).map((t) => [t.term, Number(t.tf)])),
         termCount: Number(d.term_count),
       });
     }
   }
   return out;
+}
+
+function groupBy<T>(xs: readonly T[], key: (x: T) => string): Map<string, T[]> {
+  const m = new Map<string, T[]>();
+  for (const x of xs) {
+    const k = key(x);
+    const list = m.get(k);
+    if (list) list.push(x);
+    else m.set(k, [x]);
+  }
+  return m;
 }
 
 export async function corpusStats(db: Db, terms: readonly string[]): Promise<CorpusStats> {

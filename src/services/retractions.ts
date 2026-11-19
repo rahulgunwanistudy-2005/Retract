@@ -23,7 +23,7 @@ import { classifyClaim, getClaim, type ClaimChange, type ClaimStatus } from '../
 import { candidateIdsByLink, candidateIdsByTerms, candidateIdsByValue, corpusStats, loadCandidates } from '../db/comments';
 import { audit } from '../db/ops';
 import { getPage, getSnapshot } from '../db/pages';
-import { createRetraction, getRetraction, refreshCounts, sentCommentIds, setRetractionState, upsertExposures, type NewExposure } from '../db/retractions';
+import { createRetraction, getRetraction, refreshCounts, sentCommentIds, setRetractionState, upsertExposures, type NewExposure, type Retraction } from '../db/retractions';
 import { CHANNEL } from '../platform/realtime';
 import { valueOptions, type Settings } from '../platform/settings';
 import { snapshotLoader } from './ingest';
@@ -84,6 +84,20 @@ const CAP_LINK = 1000;
 const CAP_VALUE = 1000;
 const CAP_TERMS = 500;
 
+/**
+ * Candidate generation: comments in the wrong window that link the page, state the old value, or
+ * share the subject's primary terms, minus corrections Retract itself posted. Indexed lookups only.
+ */
+export async function candidateIds(d: Deps, r: Pick<Retraction, 'pageId' | 'wrongSinceAt' | 'correctedAt'>, claim: Pick<ClaimChange, 'oldValueKey' | 'subjectTerms'>): Promise<Set<string>> {
+  const window = { start: r.wrongSinceAt, end: r.correctedAt };
+  const primary = claim.subjectTerms.filter((t) => t.weight >= 1).map((t) => t.term);
+  const ids = new Set<string>(await candidateIdsByLink(d.db, r.pageId, window, CAP_LINK));
+  if (claim.oldValueKey) for (const id of await candidateIdsByValue(d.db, claim.oldValueKey, window, CAP_VALUE)) ids.add(id);
+  for (const id of await candidateIdsByTerms(d.db, primary, window, CAP_TERMS)) ids.add(id);
+  for (const id of await sentCommentIds(d.db, [...ids])) ids.delete(id);
+  return ids;
+}
+
 export async function scanRetraction(d: Deps, retractionId: string): Promise<ScanResult | null> {
   const r = await getRetraction(d.db, retractionId);
   if (!r) return null;
@@ -101,13 +115,7 @@ export async function scanRetraction(d: Deps, retractionId: string): Promise<Sca
     wrongSinceAt: r.wrongSinceAt,
     correctedAt: r.correctedAt,
   };
-  const window = { start: r.wrongSinceAt, end: r.correctedAt };
-  const primary = claim.subjectTerms.filter((t) => t.weight >= 1).map((t) => t.term);
-  const ids = new Set<string>(await candidateIdsByLink(d.db, page.pageId, window, CAP_LINK));
-  if (claim.oldValueKey) for (const id of await candidateIdsByValue(d.db, claim.oldValueKey, window, CAP_VALUE)) ids.add(id);
-  for (const id of await candidateIdsByTerms(d.db, primary, window, CAP_TERMS)) ids.add(id);
-  const ours = await sentCommentIds(d.db, [...ids]);
-  for (const id of ours) ids.delete(id);
+  const ids = await candidateIds(d, r, claim);
 
   const termList = claim.subjectTerms.map((t) => t.term);
   const candidates = await loadCandidates(d.db, [...ids], termList, values);

@@ -91,7 +91,7 @@ describe.skipIf(!up)('services end to end', () => {
     const log = await drain();
     expect(log.filter((l) => l.startsWith('backfill'))).toHaveLength(Math.ceil(COMMENTS.length / 25));
     expect((await getJob(db, jobId))?.state).toBe('done');
-    expect((await indexSummary(db)).comments).toBe(COMMENTS.length);
+    expect((await indexSummary(db)).comments).toBe(COMMENTS.filter((c) => c.author === 'agent').length);
     expect(events.at(-1)).toMatchObject({ kind: 'backfill', state: 'done', done: COMMENTS.length });
   });
 
@@ -150,11 +150,16 @@ describe.skipIf(!up)('services end to end', () => {
     }
   });
 
-  it('stores no text for customer comments', async () => {
+  it('stores nothing at all for customer comments', async () => {
     const rows = await db.query<{ comment_id: string; author_kind: string; snippet_json: string | null }>('SELECT comment_id, author_kind, snippet_json FROM comment_doc');
-    const customers = rows.filter((r) => r.author_kind === 'customer');
-    expect(customers.length).toBe(COMMENTS.filter((c) => c.author === 'customer').length);
-    expect(customers.every((r) => r.snippet_json === null)).toBe(true);
+    const customerIds = COMMENTS.filter((c) => c.author === 'customer').map((c) => c.id);
+    expect(customerIds.length).toBeGreaterThan(0);
+    expect(rows.filter((r) => r.author_kind === 'customer')).toEqual([]);
+    for (const table of ['comment_doc', 'comment_term', 'comment_value', 'comment_link']) {
+      const hit = await db.query(`SELECT comment_id FROM ${table} WHERE comment_id IN (${customerIds.map(() => '?').join(', ')}) LIMIT 1`, customerIds);
+      expect(hit, table).toEqual([]);
+    }
+    expect(rows.length).toBe(COMMENTS.filter((c) => c.author === 'agent').length);
     for (const r of rows.filter((x) => x.snippet_json)) for (const s of JSON.parse(r.snippet_json!) as Array<{ text: string }>) expect(s.text.length).toBeLessThanOrEqual(2 * 240 + 40);
   });
 
@@ -286,6 +291,9 @@ describe.skipIf(!up)('services end to end', () => {
     clock = iso(CORRECTION_AT + 400 * DAY);
     expect(await purgeExpired(d)).toBe(indexed);
     expect((await indexSummary(db)).comments).toBe(0);
+    const ev = await db.query<{ state: string; evidence_json: string | null }>('SELECT state, evidence_json FROM exposure');
+    expect(ev.some((r) => r.state === 'sent' || r.state === 'dismissed')).toBe(true);
+    for (const r of ev) expect(r.evidence_json === null).toBe(r.state === 'sent' || r.state === 'dismissed');
   });
 
   describe('resolver and action API', () => {
