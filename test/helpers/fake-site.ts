@@ -43,6 +43,8 @@ export interface FakeUser {
   admin: boolean;
   agentProjects: string[];
   hiddenPages?: string[];
+  /** Pages this user may edit; undefined means every visible page. */
+  editPages?: string[];
 }
 
 export class FakeSite {
@@ -96,12 +98,19 @@ export class FakeSite {
 
     if (product === 'confluence') {
       // /wiki/api/v2/pages/{id}[/versions] | /wiki/api/v2/spaces/{id}
+      if (parts[3] === 'spaces' && !parts[4]) {
+        return reply(200, { results: [...this.spaces].map(([id, key]) => ({ id, key, name: key })), _links: {} });
+      }
       if (parts[3] === 'spaces') {
         const key = this.spaces.get(parts[4]!);
         return key ? reply(200, { id: parts[4], key }) : reply(404, {});
       }
       const page = this.pages.get(parts[4]!);
       if (!page || user?.hiddenPages?.includes(page.id)) return reply(404, {});
+      if (parts[5] === 'operations') {
+        const canEdit = !user || user.editPages === undefined || user.editPages.includes(page.id);
+        return reply(200, { operations: [{ operation: 'read', targetType: 'page' }, ...(canEdit ? [{ operation: 'update', targetType: 'page' }] : [])] });
+      }
       if (parts[5] === 'versions') {
         return reply(200, { results: [...page.versions].reverse().map(({ storage: _s, ...v }) => v), _links: {} });
       }

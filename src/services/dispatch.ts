@@ -1,4 +1,5 @@
 /** One entry point for every queued job, shared by the Forge consumer and the tests. */
+import { ApiError } from '../platform/http';
 import { backfillStep, indexIssue, purgeExpired } from './comments';
 import { safeError, settingsOf, type Deps, type JobEvent } from './deps';
 import { ingestPage } from './ingest';
@@ -32,7 +33,14 @@ export async function handleJob(d: Deps, e: JobEvent): Promise<string> {
       }
     }
   } catch (err) {
+    // Rate limits and server errors propagate so the queue redelivers the job with backoff.
+    // Every job is idempotent (inserts are keyed, scans upsert), so a redelivery is safe.
+    if (isTransient(err)) throw err;
     // Logged by the caller with the job type only; the message carries no customer text.
     return `${e.type} failed: ${safeError(err)}`;
   }
+}
+
+export function isTransient(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 429 || err.status >= 500);
 }

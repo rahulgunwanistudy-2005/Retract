@@ -3,6 +3,8 @@
  *   GET /wiki/api/v2/pages/{id}?body-format=atlas_doc_format|storage&version=N   (read:page:confluence)
  *   GET /wiki/api/v2/pages/{id}/versions?cursor=&limit=&sort=                      (read:page:confluence)
  *   GET /wiki/api/v2/spaces/{id}                                                    (read:space:confluence)
+ *   GET /wiki/api/v2/spaces?limit=&cursor=                                          (read:space:confluence)
+ *   GET /wiki/api/v2/pages/{id}/operations -> { operations: [{ operation, targetType }] }
  * Whether `version=N` returns historical bodies from a Jira-required app is probe 2; the client
  * falls back to storage format when ADF is missing so either answer works.
  */
@@ -93,6 +95,28 @@ export class ConfluenceClient {
       if (e instanceof ApiError && (e.notFound || e.forbidden)) return null;
       throw e;
     }
+  }
+
+  /** Whether the calling principal may edit the page ('update' on the page). */
+  async canEdit(pageId: string): Promise<boolean> {
+    try {
+      const res = await this.http.json<{ operations?: Array<{ operation?: string; targetType?: string }> }>('confluence', this.as, path`/wiki/api/v2/pages/${pageId}/operations`);
+      return (res.operations ?? []).some((o) => o.operation === 'update' && (o.targetType ?? 'page') === 'page');
+    } catch (e) {
+      if (e instanceof ApiError && (e.notFound || e.forbidden)) return false;
+      throw e;
+    }
+  }
+
+  async listSpaces(max = 250): Promise<Array<{ id: string; key: string; name: string }>> {
+    const out: Array<{ id: string; key: string; name: string }> = [];
+    let next: string | null = '/wiki/api/v2/spaces' + query({ limit: 100 });
+    while (next && out.length < max) {
+      const res: { results?: Array<{ id: string | number; key: string; name: string }>; _links?: { next?: string } } = await this.http.json('confluence', this.as, next);
+      for (const sp of res.results ?? []) out.push({ id: String(sp.id), key: sp.key, name: sp.name });
+      next = res._links?.next ?? null;
+    }
+    return out;
   }
 
   private async fetchPage(pageId: string, format: 'atlas_doc_format' | 'storage', version?: number): Promise<PageDto | null> {

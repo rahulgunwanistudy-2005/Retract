@@ -26,6 +26,7 @@ import { indexSummary } from '../src/db/comments';
 import { getJob, listAudit } from '../src/db/ops';
 import { JiraClient } from '../src/platform/jira';
 import { ConfluenceClient } from '../src/platform/confluence';
+import * as api from '../src/services/api';
 
 const up = await tidbAvailable();
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -285,5 +286,76 @@ describe.skipIf(!up)('services end to end', () => {
     clock = iso(CORRECTION_AT + 400 * DAY);
     expect(await purgeExpired(d)).toBe(indexed);
     expect((await indexSummary(db)).comments).toBe(0);
+  });
+
+  describe('resolver and action API', () => {
+    const caller = (accountId: string): api.Caller => {
+      site.currentUser = accountId;
+      return { accountId, jira: new JiraClient(d.http, 'user'), confluence: new ConfluenceClient(d.http, 'user') };
+    };
+
+    it('overview and detail are permission-filtered', async () => {
+      site.users.set('customer-x', { admin: false, agentProjects: [] });
+      await expect(api.overview(d, caller('customer-x'))).rejects.toBeInstanceOf(Forbidden);
+      const o = await api.overview(d, caller('agent-1'));
+      expect(o).toMatchObject({ isAdmin: false, configured: true });
+      expect(o.retractions.map((r) => r.page.title).sort()).toEqual(['Plan limits', 'Refunds']);
+      const rid = retractions.get('refunds')!;
+      const mine = (await api.retractionDetail(d, caller('agent-1'), rid))!;
+      expect(mine.pageVisible).toBe(true);
+      expect(mine.versions.map((v) => v.number)).toEqual([3, 2, 1]);
+      expect(mine.exposures.length).toBeGreaterThan(0);
+      expect(mine.claim?.oldSentence).toContain('30 days');
+      const theirs = (await api.retractionDetail(d, caller('outsider'), rid))!;
+      expect(theirs).toMatchObject({ pageVisible: false, versions: [], exposures: [], claim: null });
+      expect(await api.retractionDetail(d, caller('agent-1'), '0'.repeat(32))).toBeNull();
+    });
+
+    it('page claims need view; classifying needs edit', async () => {
+      const pc = await api.pageClaims(d, caller('agent-1'), PAGE_IDS.refunds);
+      expect(pc.canEdit).toBe(true);
+      expect(pc.monitored).toBe(true);
+      expect(pc.claims.find((x) => x.status === 'correction')?.retractionId).toBe(retractions.get('refunds'));
+      await expect(api.pageClaims(d, caller('outsider'), PAGE_IDS.refunds)).rejects.toBeInstanceOf(Forbidden);
+      site.users.set('reader', { admin: false, agentProjects: ['DEMO'], editPages: [] });
+      const pending = (await api.pageClaims(d, caller('agent-1'), PAGE_IDS.hours)).claims.find((x) => x.status === 'pending')!;
+      await expect(api.classify(d, caller('reader'), pending.id, 'change')).rejects.toBeInstanceOf(Forbidden);
+      expect(await api.classify(d, caller('agent-1'), pending.id, 'change')).toEqual({ ok: true, status: 'change', retractionId: null });
+      expect(await api.classify(d, caller('agent-1'), '0'.repeat(32), 'change')).toEqual({ ok: false, reason: 'not_found' });
+    });
+
+    it('admin settings and audit export are admin-only and validated', async () => {
+      await expect(api.getSettings(d, caller('agent-1'))).rejects.toBeInstanceOf(Forbidden);
+      const g = await api.getSettings(d, caller('admin-1'));
+      expect(g.options.projects.map((p) => p.key)).toEqual(['DEMO']);
+      expect(g.options.spaces.map((x) => x.key)).toEqual(['KB']);
+      expect(await api.updateSettings(d, caller('admin-1'), { retentionDays: 5 })).toMatchObject({ ok: false });
+      expect(await api.updateSettings(d, caller('admin-1'), { tone: 'warm' })).toMatchObject({ ok: true, settings: { tone: 'warm', projectKeys: ['DEMO'] } });
+      expect((await api.exportAudit(d, caller('admin-1'))).split('\n')[0]).toBe('at,actor_id,action,target_type,target_id,detail');
+      await expect(api.backfill(d, caller('agent-1'))).rejects.toBeInstanceOf(Forbidden);
+    });
+
+    it('Rovo actions read, explain, and stage without sending', async () => {
+      const c = caller('agent-1');
+      expect(await api.actionGetExposures(d, c, 'not a key')).toEqual({ error: 'Give a request key such as SUP-123.' });
+      const rid = retractions.get('refunds')!;
+      const explained = await api.actionExplainRetraction(d, c, rid.toLowerCase());
+      expect('explanation' in explained && explained.explanation).toMatch(/said within 30 days .* corrected to within 14 days/);
+      expect(await api.actionExplainRetraction(d, c, 'x')).toEqual({ error: 'Give a retraction id from list-retractions.' });
+      const listed = await api.actionListRetractions(d, c, { pageTitle: 'refund' });
+      expect(listed.retractions.map((r) => r.id)).toEqual([rid]);
+      expect((await api.actionListRetractions(d, caller('outsider'), { pageTitle: 'refund' })).retractions).toEqual([]);
+
+      const [drafted] = await listExposures(db, rid, { states: ['drafted'] });
+      const before = site.posts;
+      const staged = await api.actionStageCorrection(d, caller('agent-1'), drafted!.id, 'Hello. Earlier we said 30 days; the refund window is 14 days. https://demo.atlassian.net/wiki/spaces/KB/pages/1001');
+      expect(staged).toMatchObject({ staged: true });
+      expect(await getExposure(db, drafted!.id)).toMatchObject({ state: 'drafted', draftSource: 'human' });
+      expect(site.posts).toBe(before);
+      const onIssue = await api.actionGetExposures(d, caller('agent-1'), drafted!.issueKey);
+      expect('exposures' in onIssue && onIssue.exposures[0]?.retraction?.page.title).toBe('Refunds');
+      const check = await api.actionCheckClaim(d, caller('agent-1'), 42);
+      expect(check.ok).toBe(true);
+    });
   });
 });
