@@ -1,0 +1,234 @@
+# Retract. `forge register` writes the real app id into app.id; every other value is final.
+# Module and property names are checked against the Forge docs in docs/PLATFORM.md.
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs24.x
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
+
+modules:
+  # ---- UI (one Custom UI bundle; the module key picks the surface)
+  jira:globalPage:
+    - key: retract-home
+      resource: main
+      resolver:
+        function: resolver
+      title: Retract
+      layout: blank
+  jira:issuePanel:
+    - key: retract-request-panel
+      resource: main
+      resolver:
+        function: resolver
+      title: Retract corrections
+      icon: resource:main;icon.svg
+  jira:adminPage:
+    - key: retract-settings
+      resource: main
+      resolver:
+        function: resolver
+      title: Retract settings
+      useAsConfig: true
+  confluence:contentBylineItem:
+    - key: retract-byline
+      resource: main
+      resolver:
+        function: resolver
+      title: Retract
+      tooltip: Fact changes on this page
+      icon: resource:main;icon.svg
+      viewportSize: large
+
+  # ---- Events and background work
+  trigger:
+    - key: page-events
+      function: on-page-event
+      events:
+        - avi:confluence:created:page
+        - avi:confluence:updated:page
+    - key: comment-events
+      function: on-comment-event
+      events:
+        - avi:jira:commented:issue
+    - key: lifecycle
+      function: on-lifecycle
+      events:
+        - avi:forge:installed:app
+        - avi:forge:upgraded:app
+  consumer:
+    - key: retract-jobs-consumer
+      queue: retract-jobs
+      function: on-job
+  scheduledTrigger:
+    - key: daily-maintenance
+      function: daily-maintenance
+      interval: day
+    - key: hourly-maintenance
+      function: hourly-maintenance
+      interval: hour
+
+  # ---- Rovo: actions, agent, skill, and the same actions over MCP
+  action:
+    - key: check-claim
+      name: Check a reply for outdated facts
+      function: check-claim
+      actionVerb: GET
+      description: |
+        Check a draft customer reply against knowledge base corrections. Returns any fact in the text that an article has since corrected, with the current value and the article. Use before sending a reply that quotes a policy, limit, price, date or plan.
+      inputs:
+        text:
+          title: Reply text
+          type: string
+          required: true
+          description: The full text of the draft reply to check.
+    - key: list-retractions
+      name: List retractions
+      function: list-retractions
+      actionVerb: GET
+      description: |
+        List corrected knowledge base facts and how many customers were told the old version, newest first. Optionally filter by article title or state.
+      inputs:
+        pageTitle:
+          title: Article title contains
+          type: string
+          required: false
+          description: Part of the article title, for example "refund".
+        state:
+          title: State
+          type: string
+          required: false
+          description: One of scanning, ready, remediating, closed.
+    - key: get-exposures
+      name: Get corrections for a request
+      function: get-exposures
+      actionVerb: GET
+      description: |
+        For one service request, list the outdated facts an agent told this customer, the evidence, and the state of each correction draft.
+      inputs:
+        issueKey:
+          title: Request key
+          type: string
+          required: true
+          description: The request key, for example SUP-123.
+    - key: explain-retraction
+      name: Explain a retraction
+      function: explain-retraction
+      actionVerb: GET
+      description: |
+        Explain one retraction in plain words: what the article said, when it was wrong, when it was corrected, and how many customers were affected.
+      inputs:
+        retractionId:
+          title: Retraction id
+          type: string
+          required: true
+          description: The id returned by list-retractions.
+    - key: stage-correction
+      name: Stage a correction draft
+      function: stage-correction
+      actionVerb: UPDATE
+      description: |
+        Replace the draft correction for one affected request with new text. This only stages the draft; an agent must still approve and send it in Retract.
+      inputs:
+        exposureId:
+          title: Exposure id
+          type: string
+          required: true
+          description: The exposure id returned by get-exposures.
+        draft:
+          title: Draft text
+          type: string
+          required: true
+          description: The full reply text to stage, including the article link.
+  rovo:agent:
+    - key: retract-desk
+      name: Retract Desk
+      description: Finds customers who were told a fact the knowledge base has since corrected, and helps stage corrections.
+      prompt: resource:agent-prompt;prompt.md
+      conversationStarters:
+        - Check this reply before I send it
+        - Which corrections are still open?
+        - Was the customer on this request told anything outdated?
+      actions:
+        - check-claim
+        - list-retractions
+        - get-exposures
+        - explain-retraction
+        - stage-correction
+      skills:
+        - retract-guard
+  rovo:skill:
+    - key: retract-guard
+      source:
+        dir: skills/retract-guard
+      dependencies:
+        tools:
+          - check-claim
+          - get-exposures
+  rovo:mcp:
+    - key: retract-mcp
+      name: Retract
+      tools:
+        - check-claim
+        - list-retractions
+        - get-exposures
+        - explain-retraction
+        - stage-correction
+
+  # ---- Platform services
+  llm:
+    - key: retract-llm
+      model:
+        - claude
+  sql:
+    - key: main
+      engine: mysql
+
+  function:
+    - key: resolver
+      handler: index.resolver
+    - key: on-page-event
+      handler: index.onPageEvent
+    - key: on-comment-event
+      handler: index.onCommentEvent
+    - key: on-lifecycle
+      handler: index.onLifecycle
+      timeoutSeconds: 120
+    - key: on-job
+      handler: index.onJob
+      timeoutSeconds: 600
+    - key: daily-maintenance
+      handler: index.dailyMaintenance
+      timeoutSeconds: 300
+    - key: hourly-maintenance
+      handler: index.hourlyMaintenance
+      timeoutSeconds: 300
+    - key: check-claim
+      handler: index.checkClaim
+    - key: list-retractions
+      handler: index.listRetractions
+    - key: get-exposures
+      handler: index.getExposures
+    - key: explain-retraction
+      handler: index.explainRetraction
+    - key: stage-correction
+      handler: index.stageCorrection
+
+resources:
+  - key: main
+    path: static/app/build
+  - key: agent-prompt
+    path: rovo
+
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - read:servicedesk-request
+    - write:servicedesk-request
+    - read:page:confluence
+    - read:space:confluence
+    - read:confluence-content.summary

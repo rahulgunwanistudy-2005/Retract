@@ -8,14 +8,14 @@ import { Forbidden } from '../services/permissions';
 import { callerFor, deps, ensureSchema } from './wiring';
 
 type Payload = Record<string, unknown>;
-type Context = { accountId?: string; principal?: { accountId?: string } };
+/** The platform puts the invoking user's account id on the second argument; never read it from the payload. */
+type Context = { accountId?: string };
 
 function action(fn: (c: api.Caller, p: Payload) => Promise<unknown>) {
   return async (payload: Payload, context: Context): Promise<unknown> => {
     try {
       await ensureSchema();
-      const accountId = context?.accountId ?? context?.principal?.accountId ?? (payload['context'] as Context | undefined)?.accountId;
-      return await fn(callerFor(accountId), payload ?? {});
+      return await fn(callerFor(context?.accountId), payload ?? {});
     } catch (e) {
       if (e instanceof Forbidden) return { error: `You need to be a ${e.need} to use this.` };
       return { error: 'Retract could not complete this request.' };
