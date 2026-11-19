@@ -1,0 +1,31 @@
+/* Only what Atlaskit primitives do not cover. Colours come from design tokens (CSS variables). */
+body { margin: 0; background: var(--ds-surface, #fff); color: var(--ds-text, #172b4d); }
+.rt-tick { position: absolute; bottom: 50%; width: 6px; margin-left: -3px; border: 0; padding: 0; border-radius: 3px 3px 0 0; cursor: pointer; }
+.rt-tick:focus-visible { outline: 2px solid var(--ds-border-focused, #388bff); outline-offset: 2px; }
+.rt-tick[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--ds-surface, #fff), 0 0 0 4px var(--ds-border-bold, #758195); }
+.rt-band { position: absolute; top: 18%; bottom: 18%; border-left: 2px solid var(--ds-border-danger, #e2483d); border-right: 2px solid var(--ds-border-success, #6a9a23);
+  background-color: var(--ds-background-danger, #ffeceb);
+  background-image: repeating-linear-gradient(135deg, var(--ds-border-danger, #e2483d) 0 1px, transparent 1px 9px); }
+.rt-struck { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: var(--ds-border-danger, #e2483d); color: var(--ds-text-subtle, #44546f); }
+.rt-list-item { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 12px 16px; cursor: pointer; color: inherit; font: inherit; border-bottom: 1px solid var(--ds-border, #091e4224); }
+.rt-list-item:hover { background: var(--ds-background-neutral-subtle-hovered, #091e420f); }
+.rt-list-item[aria-current='true'] { background: var(--ds-background-selected, #e9f2ff); box-shadow: inset 3px 0 0 var(--ds-border-selected, #0c66e4); }
+.rt-list-item:focus-visible { outline: 2px solid var(--ds-border-focused, #388bff); outline-offset: -2px; }
+.rt-evidence { margin: 0; padding: 8px 12px; border-left: 3px solid var(--ds-border, #091e4224); color: var(--ds-text-subtle, #44546f); white-space: pre-wrap; overflow-wrap: anywhere; }
+.rt-evidence mark { background: var(--ds-background-danger, #ffeceb); color: var(--ds-text, #172b4d); padding: 0 2px; border-radius: 2px; }
+.rt-split { display: grid; grid-template-columns: minmax(260px, 340px) 1fr; min-height: 100vh; }
+.rt-split > nav { border-right: 1px solid var(--ds-border, #091e4224); }
+@media (max-width: 760px) { .rt-split { grid-template-columns: 1fr; } .rt-split > nav { border-right: 0; border-bottom: 1px solid var(--ds-border, #091e4224); } }
+@media (prefers-reduced-motion: no-preference) { .rt-tick { transition: transform 120ms ease-out; } .rt-tick:hover { transform: scaleY(1.15); transform-origin: bottom; } }
+.rt-card { padding: 16px; border-radius: 6px; border: 1px solid var(--ds-border, #091e4224); background: var(--ds-surface-raised, #fff); }
+.rt-card[aria-current='true'] { border-color: var(--ds-border-selected, #0c66e4); box-shadow: 0 0 0 1px var(--ds-border-selected, #0c66e4); }
+.rt-fact { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; font: var(--ds-font-heading-large, 653 24px/28px sans-serif); }
+.rt-fact .rt-new { color: var(--ds-text, #172b4d); }
+.rt-main { padding: 24px 32px; max-width: 960px; }
+@media (max-width: 760px) { .rt-main { padding: 16px; } }
+.rt-claim { padding: 12px 0; border-bottom: 1px solid var(--ds-border, #091e4224); }
+.rt-claim:last-child { border-bottom: 0; }
+.rt-diff del { text-decoration-color: var(--ds-border-danger, #e2483d); color: var(--ds-text-subtle, #44546f); }
+.rt-diff ins { text-decoration: none; background: var(--ds-background-success, #dcfff1); }
+.rt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rt-fact { margin: 0; }

@@ -1,0 +1,77 @@
+/**
+ * The Wrong Window ribbon: article versions on a time axis, the span when the fact was wrong as a
+ * hatched band, and one tick per affected request at the moment the customer was told.
+ * The sentence underneath carries the same information in words.
+ */
+import { token } from '@atlaskit/tokens';
+import { Box, Stack, Text } from '@atlaskit/primitives';
+import { TIER, dateLabel, dateTimeLabel, plural } from '../copy';
+import type { ExposureView, Tier, VersionMark } from '../types';
+
+const TICK_HEIGHT: Record<Tier, number> = { exact: 40, probable: 28, possible: 16 };
+const TICK_COLOR: Record<Tier, string> = {
+  exact: token('color.icon.danger'),
+  probable: token('color.icon.warning'),
+  possible: token('color.icon.discovery'),
+};
+
+export interface RibbonProps {
+  wrongSinceAt: string;
+  wrongSinceVersion: number;
+  correctedAt: string;
+  versions: VersionMark[];
+  exposures: ExposureView[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}
+
+export function Ribbon({ wrongSinceAt, wrongSinceVersion, correctedAt, versions, exposures, selectedId, onSelect }: RibbonProps) {
+  const from = Date.parse(wrongSinceAt);
+  const to = Date.parse(correctedAt);
+  const span = Math.max(to - from, 3_600_000);
+  const before = versions.filter((v) => v.number < wrongSinceVersion).sort((a, b) => b.number - a.number)[0];
+  const start = Math.min(before ? Date.parse(before.createdAt) : from - span * 0.15, from - span * 0.08);
+  const end = to + span * 0.1;
+  const pos = (t: number) => `${Math.min(100, Math.max(0, ((t - start) / (end - start)) * 100)).toFixed(2)}%`;
+  const shown = versions.filter((v) => Date.parse(v.createdAt) >= start && Date.parse(v.createdAt) <= end);
+  const live = exposures.filter((e) => e.state !== 'dismissed');
+  const days = Math.max(1, Math.round((to - from) / 86_400_000));
+  const n = (t: Tier) => live.filter((e) => e.tier === t).length;
+  const correctionVersion = shown.find((v) => Math.abs(Date.parse(v.createdAt) - to) < 60_000)?.number;
+
+  return (
+    <Stack space="space.100">
+      <div style={{ position: 'relative', height: 112 }} role="group" aria-label="Wrong window">
+        <div className="rt-band" style={{ left: pos(from), width: `calc(${pos(to)} - ${pos(from)})` }} aria-hidden="true" />
+        <div aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, top: '50%', height: 2, background: token('color.border.bold') }} />
+        {shown.map((v) => {
+          const key = v.number === wrongSinceVersion || v.number === correctionVersion;
+          return (
+            <div key={v.number} aria-hidden="true" style={{ position: 'absolute', left: pos(Date.parse(v.createdAt)), top: '50%', transform: 'translateX(-50%)', textAlign: 'center' }}>
+              <div style={{ width: 2, height: key ? 14 : 8, margin: '0 auto', background: token(key ? 'color.border.bold' : 'color.border') }} />
+              <span style={{ font: token('font.body.small'), fontWeight: key ? 653 : 400, color: token(key ? 'color.text' : 'color.text.subtlest') }}>v{v.number}</span>
+            </div>
+          );
+        })}
+        {live.map((e) => (
+          <button
+            key={e.id}
+            type="button"
+            className="rt-tick"
+            aria-pressed={selectedId === e.id}
+            aria-label={`${e.issueKey}, ${TIER[e.tier]}, told ${dateTimeLabel(e.toldAt)}`}
+            title={`${e.issueKey}: ${TIER[e.tier]}, ${dateTimeLabel(e.toldAt)}`}
+            onClick={() => onSelect(e.id)}
+            style={{ left: pos(Date.parse(e.toldAt)), height: TICK_HEIGHT[e.tier], background: e.state === 'sent' ? token('color.icon.success') : TICK_COLOR[e.tier] }}
+          />
+        ))}
+      </div>
+      <Box>
+        <Text as="p">
+          The article was wrong from {dateLabel(wrongSinceAt)} (version {wrongSinceVersion}) to {dateLabel(correctedAt)}, {plural(days, 'day', 'days')}. In that window agents told{' '}
+          {plural(n('exact') + n('probable'), 'customer', 'customers')} the old value ({n('exact')} exact, {n('probable')} likely), and {plural(n('possible'), 'more request needs', 'more requests need')} a decision.
+        </Text>
+      </Box>
+    </Stack>
+  );
+}
