@@ -23,6 +23,55 @@ on the dev site. **VERIFY** = still open; the probe that settles it is named.
 | `llm` | `modules.llm: [{ key, model: [claude] }]`. `chat({ model, messages, max_completion_tokens?, temperature?, top_p?, tools? })`; `list()` returns `{ models: [{ model, status: active\|deprecated }] }`. Some models reject `temperature`/`top_p`; never send both. Adding the module is a major version. Keeps Runs on Atlassian eligibility. | V | .../runtime-reference/forge-llms-api-reference/ |
 | `app.compatibility` | One required product, one optional; required product governs install, storage and residency. **Multi-app apps with a required product can only be listed on Marketplace as paid apps.** Cannot remove `compatibility` once deployed. | V | .../platform/forge/app-compatibility/ |
 
+| `jira:globalPage` | One per app; `layout: blank` gives the full page to the app; `pages`/`sections` for sub-navigation. | V | .../manifest-reference/modules/jira-global-page/ |
+| `jira:issuePanel` | Renders on the issue view, including the JSM agent view of a request; `icon` required. Extension context carries `issue.key`. | V | .../manifest-reference/modules/jira-issue-panel/ |
+| `confluence:contentBylineItem` | `title`, `tooltip`, `icon`, `viewportSize`; extension context carries `content.id` and `space.key`. | V | .../manifest-reference/modules/confluence-content-byline-item/ |
+| `scheduledTrigger` | `interval`: `fiveMinute`, `hour`, `day` or `week`; handler receives `{ context }`. | V | .../manifest-reference/modules/scheduled-trigger/ |
+| `consumer` + async events | `{ key, queue, function }`; handler `(event, context)` reads `event.body`. `Queue.push` takes at most 50 events and 200 KB per call. Consumer timeout up to 900 s. A thrown error retries with backoff. | V | .../runtime-reference/async-events-api/ |
+| `resources` / `resource:` references | A module `icon` or agent `prompt` can point into a resource as `resource:<key>;<path>`. | VERIFY on first `forge lint` | .../manifest-reference/resources |
+
+## Events (read 19 Nov 2026)
+
+| Event | Fact | Status | Source |
+|---|---|---|---|
+| `avi:confluence:created:page`, `avi:confluence:updated:page` | Payload has `content.id`, `content.type`, `content.space.id`/`key`, `content.version.number`. Needs `read:confluence-content.summary`. Whether it reaches a Jira-required app is probe 1. | V, probe 1 | .../events-reference/confluence/ |
+| `avi:jira:commented:issue` | Fires on new comments. The docs do not show the full payload for JSM requests, so `onCommentEvent` reads `issue.id`, `issue.key` and the project defensively and falls back to a search by key. Public flag is read from the JSM API, not the event (R3). | V, probe 3 | .../events-reference/jira/ |
+| `avi:forge:installed:app`, `avi:forge:upgraded:app` | Lifecycle events; used to run migrations early. | V | .../events-reference/life-cycle/ |
+
+## REST (read 19 Nov 2026)
+
+| Endpoint | Used for | Scope | Status | Source |
+|---|---|---|---|---|
+| `GET /rest/servicedeskapi/request/{key}/comment?public=&internal=&start=&limit=` returns `values`, `isLastPage`; each comment has `id`, `body`, `public`, `author.accountId`, `author.accountType`, `created.iso8601` | Indexing replies; dedupe before posting | `read:servicedesk-request` | V; body format and author type on real data are probe 3 | developer.atlassian.com/cloud/jira/service-desk/rest/api-group-request/ |
+| `POST /rest/servicedeskapi/request/{key}/comment` with `{ body, public }` | Posting an approved correction as the agent | `write:servicedesk-request` | V | same |
+| `GET /rest/servicedeskapi/request/{key}` (`reporter.accountId`) | Telling customer comments from agent comments (D16) | `read:servicedesk-request` | V | same |
+| `GET /rest/servicedeskapi/servicedesk` (`projectId`, `projectKey`, `projectName`) | Settings project list | `read:servicedesk-request` | VERIFY (probe 3): from memory, not yet read in the docs | developer.atlassian.com/cloud/jira/service-desk/rest/ |
+| `GET /rest/api/3/search/jql?jql=&nextPageToken=&maxResults=&fields=` returns `issues`, `nextPageToken`, `isLast` | Backfill. The old `/rest/api/3/search` is being removed. | `read:jira-work` | V | developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/ |
+| `GET /rest/api/3/mypermissions?permissions=&projectKey=&issueKey=` returns `permissions.<KEY>.havePermission` | Agent and admin checks. Keys used: `ADMINISTER`, `SERVICEDESK_AGENT`. | `read:jira-work` | V; the `SERVICEDESK_AGENT` key on a real JSM project is probe 3 | developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-permissions/ |
+| `GET /wiki/api/v2/pages/{id}?body-format=atlas_doc_format\|storage&version=` with `_links.base`, `webui`, `tinyui` | Reading versions | `read:page:confluence` | V; historical ADF is probe 2 | developer.atlassian.com/cloud/confluence/rest/v2/api-group-page/ |
+| `GET /wiki/api/v2/pages/{id}/versions?cursor=&limit=&sort=`; `_links.next` | Ribbon and blame | `read:page:confluence` | V | developer.atlassian.com/cloud/confluence/rest/v2/api-group-version/ |
+| `GET /wiki/api/v2/spaces/{id}`, `GET /wiki/api/v2/spaces?limit=&cursor=` | Space keys, settings space list | `read:space:confluence` | V | developer.atlassian.com/cloud/confluence/rest/v2/api-group-space/ |
+| `GET /wiki/api/v2/pages/{id}/operations` returns `{ operations: [{ operation, targetType }] }` | "Can this user edit the page" (`operation: update`) | `read:page:confluence` | V; the exact `update` value on a real page is probe 1 | developer.atlassian.com/cloud/confluence/rest/v2/api-group-operation/ |
+| HTTP 429 with `Retry-After`, plus 503 under load | Our policy (not from the docs): exponential backoff with 0.7 to 1.3 jitter, 4 attempts, honour `Retry-After`; a POST is retried only when a `Retry-After` header is present | n/a | V (status codes and header) | developer.atlassian.com/cloud/jira/platform/rate-limiting/ |
+
+### Used only by the local seeder (`scripts/seed-site.ts`, basic auth with the owner's API token; not app scopes)
+
+| Endpoint | Fact | Status | Source |
+|---|---|---|---|
+| `POST /wiki/api/v2/pages` | Body `spaceId`, `status`, `title`, `parentId`, `body` (`representation`, `value`), `subtype`; response has `id`, `version`, `_links`. Scope `write:page:confluence`. | V (19 Nov) | developer.atlassian.com/cloud/confluence/rest/v2/api-group-page/ |
+| `PUT /wiki/api/v2/pages/{id}` | Body `id`, `status`, `title`, `spaceId`, `parentId`, `ownerId`, `body`, `version` (`number`, `message`). | V (19 Nov) | same |
+| `POST /rest/servicedeskapi/request` | Body `serviceDeskId`, `requestTypeId`, `requestFieldValues`, `raiseOnBehalfOf` (account id or email), `requestParticipants`, `channel`, `form`, `isAdfRequest`; 201 with `issueId`, `issueKey`. Scope `write:servicedesk-request`. | V (19 Nov) | developer.atlassian.com/cloud/jira/service-desk/rest/api-group-request/ |
+
+## Custom UI bridge (`@forge/bridge` 7.3.0, read from the package types 19 Nov 2026)
+
+| API | Fact | Status |
+|---|---|---|
+| `invoke(key, payload)` | Returns the resolver value, or `{ body, metadata }` when metadata is requested; `src/api.ts` accepts both. | V (types) |
+| `view.getContext()` | `moduleKey` routes the single bundle to a surface; `extension` carries `issue` or `content`. | V (types) |
+| `view.theme.enable()` | Asks the host to apply the user's light or dark theme; tokens then resolve. Ribbon colours also carry fallbacks. | V (types) |
+| `router.open({ target: 'issue', issueKey })` or a URL | Opening requests and articles from the global page. | V (types) |
+| `realtime.subscribeGlobal(channel, cb)` | Live progress while a scan runs; the global page also polls every 4 s, so this is an enhancement. | V (types), probe 8 |
+
 ### Decisions taken from these facts
 
 - **LLM model ID is discovered at runtime** with `list()`: prefer an active Haiku-class model for
