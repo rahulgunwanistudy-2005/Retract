@@ -8,3 +8,4 @@ coverage/
 static/*/build/
 eval/out/
 .preview/
+seed/.state.json

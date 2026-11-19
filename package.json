@@ -22,7 +22,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && npm run typecheck -w @retract/engine",
     "eval": "tsx eval/offline.ts",
     "bench": "tsx scripts/bench.ts",
-    "lint:forge": "forge lint"
+    "lint:forge": "forge lint",
+    "seed": "tsx scripts/seed-site.ts"
   },
   "devDependencies": {
     "@forge/cli": "^15.1.0",

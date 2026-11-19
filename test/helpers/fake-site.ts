@@ -4,6 +4,7 @@
  * the clients use, with the response shapes from the REST docs, so services run unchanged.
  */
 import type { HttpRequest, HttpResponse, Principal, Product, Transport } from '../../src/platform/http';
+import { tinyFor } from '../../eval/offline';
 
 export interface FakeVersion {
   number: number;
@@ -61,6 +62,13 @@ export class FakeSite {
   /** Status to return for the next N requests of any kind (rate-limit injection). */
   throttle: { status: number; count: number; retryAfter?: string } | null = null;
   private nextId = 90000;
+  /** When set, every write advances the clock by this many ms, as a real site's timestamps would. */
+  autoAdvance = 0;
+
+  private tick(): string {
+    if (this.autoAdvance) this.clock = new Date(Date.parse(this.clock) + this.autoAdvance).toISOString();
+    return this.clock;
+  }
 
   addVersion(pageId: string, storage: string, createdAt: string, meta: { title?: string; spaceId?: string; message?: string; authorId?: string } = {}): number {
     const page = this.pages.get(pageId) ?? { id: pageId, title: meta.title ?? `Page ${pageId}`, spaceId: meta.spaceId ?? '9', versions: [] };
@@ -105,6 +113,21 @@ export class FakeSite {
         const key = this.spaces.get(parts[4]!);
         return key ? reply(200, { id: parts[4], key }) : reply(404, {});
       }
+      if (parts[3] === 'pages' && !parts[4] && method === 'POST') {
+        const body = req.body as { spaceId: string; title: string; body: { value: string } };
+        if ([...this.pages.values()].some((p) => p.title === body.title && p.spaceId === body.spaceId)) return reply(400, { message: 'title exists' });
+        const id = String(this.nextId++);
+        this.addVersion(id, body.body.value, this.tick(), { title: body.title, spaceId: body.spaceId, authorId: this.currentUser });
+        return reply(200, { id, version: { number: 1 }, _links: { base: this.base, webui: `/spaces/KB/pages/${id}`, tinyui: `/x/${tinyFor(id)}` } });
+      }
+      if (parts[3] === 'pages' && parts[4] && !parts[5] && method === 'PUT') {
+        const page = this.pages.get(parts[4]);
+        const body = req.body as { body: { value: string }; version: { number: number; message?: string } };
+        if (!page) return reply(404, {});
+        if (body.version.number !== page.versions.length + 1) return reply(409, { message: 'version conflict' });
+        this.addVersion(page.id, body.body.value, this.tick(), { message: body.version.message ?? '', authorId: this.currentUser });
+        return reply(200, { id: page.id, version: { number: body.version.number } });
+      }
       const page = this.pages.get(parts[4]!);
       if (!page || user?.hiddenPages?.includes(page.id)) return reply(404, {});
       if (parts[5] === 'operations') {
@@ -125,7 +148,7 @@ export class FakeSite {
         status: n === page.versions.length ? 'current' : 'historical',
         version: { number: v.number, createdAt: v.createdAt, authorId: v.authorId, message: v.message, minorEdit: false },
         body: fmt === 'storage' ? { storage: { value: v.storage, representation: 'storage' } } : {},
-        _links: { base: this.base, webui: `/spaces/KB/pages/${page.id}`, tinyui: `/x/${page.id}` },
+        _links: { base: this.base, webui: `/spaces/KB/pages/${page.id}`, tinyui: `/x/${tinyFor(page.id)}` },
       });
     }
 
@@ -134,6 +157,12 @@ export class FakeSite {
       if (parts[2] === 'servicedesk') {
         const keys = [...new Set([...this.requests.values()].map((r) => `${r.projectId}:${r.projectKey}`))];
         return reply(200, { values: keys.map((k, i) => ({ id: String(i + 1), projectId: k.split(':')[0], projectKey: k.split(':')[1], projectName: k.split(':')[1] })), isLastPage: true });
+      }
+      if (parts[2] === 'request' && !parts[3] && method === 'POST') {
+        const body = req.body as { raiseOnBehalfOf: string; requestFieldValues: { summary: string } };
+        const n = this.requests.size + 1;
+        const created = this.addRequest({ id: String(70000 + n), key: `DEMO-${n}`, projectId: '10000', projectKey: 'DEMO', reporterId: `customer:${body.raiseOnBehalfOf}`, createdAt: this.tick() });
+        return reply(201, { issueId: created.id, issueKey: created.key });
       }
       const r = this.requests.get(parts[3]!);
       if (!r) return reply(404, {});
@@ -146,7 +175,7 @@ export class FakeSite {
         }
         const body = req.body as { body: string; public: boolean };
         this.posts++;
-        const c = this.addComment(r.key, { body: body.body, public: body.public, authorId: as === 'user' ? this.currentUser : 'retract-app', accountType: as === 'user' ? 'atlassian' : 'app', createdAt: this.clock });
+        const c = this.addComment(r.key, { body: body.body, public: body.public, authorId: as === 'user' ? this.currentUser : 'retract-app', accountType: as === 'user' ? 'atlassian' : 'app', createdAt: this.autoAdvance ? this.tick() : this.clock });
         return reply(201, dto(c));
       }
       const start = Number(q.get('start') ?? 0);

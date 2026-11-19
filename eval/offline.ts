@@ -51,7 +51,7 @@ export function urlsFor(key: SeedArticle['key']) {
   };
 }
 
-function tinyFor(id: string): string {
+export function tinyFor(id: string): string {
   // Same encoding the engine decodes; the live seeder reads the real tiny link from the API.
   let n = BigInt(id);
   const bytes: number[] = [];
