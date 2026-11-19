@@ -20,12 +20,12 @@ import {
 } from '../packages/engine/src/index.js';
 import { ARTICLES, COMMENTS, NAMES, renderComment, type Labels, type SeedArticle, type Tier } from '../seed/scenario.js';
 
-const SITE = 'https://demo.atlassian.net';
-const T0 = Date.parse('2026-11-01T09:00:00Z');
+export const SITE = 'https://demo.atlassian.net';
+export const T0 = Date.parse('2026-11-01T09:00:00Z');
 const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
+export const DAY = 24 * HOUR;
 
-const PAGE_IDS: Record<SeedArticle['key'], string> = { refunds: '1001', plans: '1002', sso: '1003', retention: '1004', hours: '1005', password: '1006' };
+export const PAGE_IDS: Record<SeedArticle['key'], string> = { refunds: '1001', plans: '1002', sso: '1003', retention: '1004', hours: '1005', password: '1006' };
 
 /** The edits the eval scores: what a judge would type. */
 export const CORRECTIONS = [
@@ -42,7 +42,7 @@ function iso(ms: number): string {
   return new Date(ms).toISOString();
 }
 
-function urlsFor(key: SeedArticle['key']) {
+export function urlsFor(key: SeedArticle['key']) {
   const id = PAGE_IDS[key];
   return {
     url: `${SITE}/wiki/spaces/KB/pages/${id}/${encodeURIComponent(ARTICLES.find((a) => a.key === key)!.title).replace(/%20/g, '+')}`,

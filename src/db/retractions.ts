@@ -308,3 +308,19 @@ export async function editDraft(db: Db, id: string, draft: string, now: string):
   const res = await db.exec(`UPDATE exposure SET draft = ?, draft_source = 'human', updated_at = ? WHERE id = UNHEX(?) AND state IN ('held','drafted','failed')`, [draft, toSqlTime(now), id]);
   return res.affectedRows > 0;
 }
+
+/** Comment ids Retract itself posted; never treated as exposures. */
+export async function sentCommentIds(db: Db, among: readonly string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (const part of chunk(among, 400)) {
+    const rows = await db.query<{ sent_comment_id: string }>(`SELECT sent_comment_id FROM exposure WHERE sent_comment_id IN (${placeholders(part.length)})`, part);
+    for (const r of rows) out.add(r.sent_comment_id);
+  }
+  return out;
+}
+
+/** Sends interrupted mid-flight (state 'sending' and untouched since the cutoff). */
+export async function stuckSends(db: Db, olderThan: string, limit = 50): Promise<Exposure[]> {
+  const rows = await db.query<ExposureRow>(`SELECT ${ECOLS} FROM exposure WHERE state = 'sending' AND updated_at < ? ORDER BY updated_at LIMIT ${limit | 0}`, [toSqlTime(olderThan)]);
+  return rows.map(toExposure);
+}

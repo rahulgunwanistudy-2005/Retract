@@ -1,0 +1,179 @@
+/**
+ * An in-memory Atlassian site behind the `Transport` contract: Confluence v2 pages with history,
+ * JSM requests with comments, enhanced JQL search and mypermissions. It answers only the routes
+ * the clients use, with the response shapes from the REST docs, so services run unchanged.
+ */
+import type { HttpRequest, HttpResponse, Principal, Product, Transport } from '../../src/platform/http';
+
+export interface FakeVersion {
+  number: number;
+  createdAt: string;
+  authorId: string;
+  message: string;
+  storage: string;
+}
+
+export interface FakePage {
+  id: string;
+  title: string;
+  spaceId: string;
+  versions: FakeVersion[];
+}
+
+export interface FakeComment {
+  id: string;
+  body: string;
+  public: boolean;
+  authorId: string;
+  accountType: 'atlassian' | 'customer' | 'app';
+  createdAt: string;
+}
+
+export interface FakeRequest {
+  id: string;
+  key: string;
+  projectId: string;
+  projectKey: string;
+  reporterId: string;
+  createdAt: string;
+  comments: FakeComment[];
+}
+
+export interface FakeUser {
+  admin: boolean;
+  agentProjects: string[];
+  hiddenPages?: string[];
+}
+
+export class FakeSite {
+  readonly base = 'https://demo.atlassian.net/wiki';
+  readonly pages = new Map<string, FakePage>();
+  readonly spaces = new Map<string, string>();
+  readonly requests = new Map<string, FakeRequest>();
+  readonly users = new Map<string, FakeUser>();
+  currentUser = 'agent-1';
+  clock = '2026-11-01T00:00:00.000Z';
+  posts = 0;
+  /** Status to return for the next N comment POSTs (failure injection). */
+  failPosts: { status: number; count: number } | null = null;
+  /** Status to return for the next N requests of any kind (rate-limit injection). */
+  throttle: { status: number; count: number; retryAfter?: string } | null = null;
+  private nextId = 90000;
+
+  addVersion(pageId: string, storage: string, createdAt: string, meta: { title?: string; spaceId?: string; message?: string; authorId?: string } = {}): number {
+    const page = this.pages.get(pageId) ?? { id: pageId, title: meta.title ?? `Page ${pageId}`, spaceId: meta.spaceId ?? '9', versions: [] };
+    const number = page.versions.length + 1;
+    page.versions.push({ number, createdAt, authorId: meta.authorId ?? 'editor-1', message: meta.message ?? '', storage });
+    this.pages.set(pageId, page);
+    return number;
+  }
+
+  addRequest(r: Omit<FakeRequest, 'comments'>): FakeRequest {
+    const req = { ...r, comments: [] };
+    this.requests.set(r.key, req);
+    return req;
+  }
+
+  addComment(issueKey: string, c: Omit<FakeComment, 'id'> & { id?: string }): FakeComment {
+    const req = this.requests.get(issueKey)!;
+    const comment = { ...c, id: c.id ?? String(this.nextId++) };
+    req.comments.push(comment);
+    return comment;
+  }
+
+  readonly transport: Transport = async (product, as, p, req) => this.handle(product, as, p, req);
+
+  private async handle(product: Product, as: Principal, p: string, req: HttpRequest): Promise<HttpResponse> {
+    if (this.throttle && this.throttle.count > 0) {
+      this.throttle.count--;
+      return reply(this.throttle.status, { message: 'slow down' }, this.throttle.retryAfter ? { 'Retry-After': this.throttle.retryAfter } : {});
+    }
+    const url = new URL(p, 'https://x');
+    const q = url.searchParams;
+    const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    const method = req.method ?? 'GET';
+    const user = as === 'user' ? this.users.get(this.currentUser) ?? { admin: false, agentProjects: [] } : null;
+
+    if (product === 'confluence') {
+      // /wiki/api/v2/pages/{id}[/versions] | /wiki/api/v2/spaces/{id}
+      if (parts[3] === 'spaces') {
+        const key = this.spaces.get(parts[4]!);
+        return key ? reply(200, { id: parts[4], key }) : reply(404, {});
+      }
+      const page = this.pages.get(parts[4]!);
+      if (!page || user?.hiddenPages?.includes(page.id)) return reply(404, {});
+      if (parts[5] === 'versions') {
+        return reply(200, { results: [...page.versions].reverse().map(({ storage: _s, ...v }) => v), _links: {} });
+      }
+      const n = q.get('version') ? Number(q.get('version')) : page.versions.length;
+      const v = page.versions[n - 1];
+      if (!v) return reply(404, {});
+      const fmt = q.get('body-format');
+      return reply(200, {
+        id: page.id,
+        title: page.title,
+        spaceId: page.spaceId,
+        status: n === page.versions.length ? 'current' : 'historical',
+        version: { number: v.number, createdAt: v.createdAt, authorId: v.authorId, message: v.message, minorEdit: false },
+        body: fmt === 'storage' ? { storage: { value: v.storage, representation: 'storage' } } : {},
+        _links: { base: this.base, webui: `/spaces/KB/pages/${page.id}`, tinyui: `/x/${page.id}` },
+      });
+    }
+
+    // Jira
+    if (parts[0] === 'rest' && parts[1] === 'servicedeskapi') {
+      if (parts[2] === 'servicedesk') {
+        const keys = [...new Set([...this.requests.values()].map((r) => `${r.projectId}:${r.projectKey}`))];
+        return reply(200, { values: keys.map((k, i) => ({ id: String(i + 1), projectId: k.split(':')[0], projectKey: k.split(':')[1], projectName: k.split(':')[1] })), isLastPage: true });
+      }
+      const r = this.requests.get(parts[3]!);
+      if (!r) return reply(404, {});
+      if (user && !user.admin && !user.agentProjects.includes(r.projectKey)) return reply(403, {});
+      if (parts[4] !== 'comment') return reply(200, { issueId: r.id, issueKey: r.key, reporter: { accountId: r.reporterId } });
+      if (method === 'POST') {
+        if (this.failPosts && this.failPosts.count > 0) {
+          this.failPosts.count--;
+          return reply(this.failPosts.status, { errorMessage: 'injected' });
+        }
+        const body = req.body as { body: string; public: boolean };
+        this.posts++;
+        const c = this.addComment(r.key, { body: body.body, public: body.public, authorId: as === 'user' ? this.currentUser : 'retract-app', accountType: as === 'user' ? 'atlassian' : 'app', createdAt: this.clock });
+        return reply(201, dto(c));
+      }
+      const start = Number(q.get('start') ?? 0);
+      const limit = Number(q.get('limit') ?? 50);
+      let list = [...r.comments].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      if (q.get('public') === 'true' && q.get('internal') === 'false') list = list.filter((c) => c.public);
+      const page = list.slice(start, start + limit);
+      return reply(200, { start, limit, size: page.length, isLastPage: start + limit >= list.length, values: page.map(dto) });
+    }
+    if (url.pathname === '/rest/api/3/search/jql') {
+      const projects = /project in \(([^)]*)\)/.exec(q.get('jql') ?? '')?.[1]?.split(',').map((s) => s.trim().replace(/"/g, '')) ?? [];
+      const all = [...this.requests.values()].filter((r) => projects.includes(r.projectKey)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      const start = Number(q.get('nextPageToken') ?? 0);
+      const max = Number(q.get('maxResults') ?? 50);
+      const page = all.slice(start, start + max);
+      const isLast = start + max >= all.length;
+      return reply(200, { issues: page.map((r) => ({ id: r.id, key: r.key, fields: { project: { id: r.projectId, key: r.projectKey }, updated: r.createdAt } })), ...(isLast ? {} : { nextPageToken: String(start + max) }), isLast });
+    }
+    if (url.pathname === '/rest/api/3/mypermissions') {
+      const keys = (q.get('permissions') ?? '').split(',');
+      const project = q.get('projectKey') ?? (q.get('issueKey') ? this.requests.get(q.get('issueKey')!)?.projectKey : undefined);
+      const perms: Record<string, { havePermission: boolean }> = {};
+      for (const k of keys) {
+        const have = k === 'ADMINISTER' ? Boolean(user?.admin) : k === 'SERVICEDESK_AGENT' ? Boolean(user && (project ? user.agentProjects.includes(project) : user.agentProjects.length > 0)) : false;
+        perms[k] = { havePermission: as === 'app' ? true : have };
+      }
+      return reply(200, { permissions: perms });
+    }
+    return reply(404, {});
+  }
+}
+
+function dto(c: FakeComment) {
+  return { id: c.id, body: c.body, public: c.public, author: { accountId: c.authorId, accountType: c.accountType }, created: { iso8601: c.createdAt, epochMillis: Date.parse(c.createdAt) } };
+}
+
+function reply(status: number, body: unknown, headers: Record<string, string> = {}): HttpResponse {
+  return { status, header: (n) => headers[n] ?? null, text: async () => JSON.stringify(body) };
+}

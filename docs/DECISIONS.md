@@ -68,3 +68,30 @@ an unlicensed, unlisted app ID shared by installation link, so the submission is
 
 ## D13 (19 Nov 2026): Pin Node 24.22.3
 Forge CLI 15.1.0 refuses Node 24.19. `.nvmrc` pins 24.22.3 (installed via nvm, not the system default).
+
+## D14 (19 Nov 2026): Idempotent sends without relying on comment properties
+Sending is guarded twice. The exposure row moves `approved -> sending` with a compare-and-set, so
+two clicks or two tabs cannot both post. Before posting, the request's comments are read and a
+comment with the exact draft text created since the exposure was last touched counts as already
+sent. A reconcile job settles rows left in `sending` for 5+ minutes: it marks them sent if the
+comment exists, otherwise returns them to `approved` (never re-sent automatically). Comment
+properties (a hidden marker) would be tidier, but the JSM create-comment endpoint documents only
+`body` and `public`, and the docs page for Jira comment properties on create could not be
+confirmed, so the design does not depend on them.
+
+## D15 (19 Nov 2026): Corrections are posted as the approving agent
+Sends run `asUser` inside the resolver call the agent triggers, in batches of at most 10 (the UI
+loops), so the customer sees the agent's name, not an app. Background jobs never post. Rovo and
+MCP actions can stage (approve-ready drafts) but never send.
+
+## D16 (19 Nov 2026): Author kind from what the JSM comment API exposes
+A comment is an agent's when its author is a licensed (`atlassian`) account other than the
+request's reporter; the reporter and portal-only (`customer`) accounts are customers; `app`
+accounts are apps. Agent-authored comments keep +-240-char evidence windows; customer comments
+keep no text. Probe 3 checks this against real requests (participants who are licensed users are
+the known edge case; they would be treated as agents and are rare on a service desk).
+
+## D17 (19 Nov 2026): One draft per retraction, no customer names
+Retract never stores customer names, so the draft greets without a name and is the same for
+every request in a retraction; one LLM call per retraction instead of one per customer. The agent
+can personalise any draft before approving it.

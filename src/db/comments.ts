@@ -209,3 +209,8 @@ export async function commentsOlderThan(db: Db, cutoff: string, limit: number): 
   const rows = await db.query<{ comment_id: string }>(`SELECT comment_id FROM comment_doc WHERE created_at < ? ORDER BY created_at LIMIT ${limit | 0}`, [toSqlTime(cutoff)]);
   return rows.map((r) => r.comment_id);
 }
+
+export async function commentIdsForIssue(db: Db, issueId: string): Promise<string[]> {
+  const rows = await db.query<{ comment_id: string }>('SELECT comment_id FROM comment_doc WHERE issue_id = ?', [issueId]);
+  return rows.map((r) => r.comment_id);
+}

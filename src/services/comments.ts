@@ -1,0 +1,146 @@
+/**
+ * JSM comments -> searchable index. Runs asApp, only for opted-in projects.
+ *
+ * Privacy: the body is read, indexed (links, values, term counts) and discarded. Only +-240-char
+ * windows around values and links are stored, and only for comments written by agents, which are
+ * the only comments that can be exposures. Customer-written comments keep no text at all.
+ */
+import { classifyAuthor, evidenceSnippets, indexComment, type AuthorKind, type ValueOptions } from '@retract/engine';
+import { commentIdsForIssue, commentsOlderThan, indexCommentRow, removeComment, type CommentIndexRow, type IndexOutcome } from '../db/comments';
+import { audit, createJob, getJob, updateJob } from '../db/ops';
+import type { RequestComment } from '../platform/jira';
+import { CHANNEL } from '../platform/realtime';
+import { valueOptions } from '../platform/settings';
+import { jiraApp, safeError, settingsOf, type Deps } from './deps';
+
+export interface IssueInfo {
+  issueId: string;
+  issueKey: string;
+  projectId: string;
+}
+
+/**
+ * Who wrote a comment, from what the JSM API exposes. A licensed (`atlassian`) account that is not
+ * the reporter is treated as an agent; the reporter and portal-only (`customer`) accounts are
+ * customers. Probe 3 checks this against real requests (D16).
+ */
+export function authorKindOf(c: RequestComment, reporterId: string | null): AuthorKind {
+  return classifyAuthor({
+    accountType: c.authorAccountType,
+    isServiceDeskAgent: c.authorAccountType === 'atlassian' && c.authorId !== null && c.authorId !== reporterId,
+    isReporterOrParticipant: c.authorId !== null && c.authorId === reporterId,
+  });
+}
+
+export function toIndexRow(issue: IssueInfo, c: RequestComment, reporterId: string | null, values: ValueOptions): CommentIndexRow {
+  const ic = indexComment(c.body, values);
+  const authorKind = authorKindOf(c, reporterId);
+  const keepText = authorKind === 'agent' || authorKind === 'unknown';
+  // Windows around each value; a comment with no values keeps only its opening window.
+  const spans = ic.values.length ? ic.values.map((v) => ({ start: v.start, end: v.end })) : [{ start: 0, end: 0 }];
+  const snippets = keepText ? evidenceSnippets(ic.text, spans) : null;
+  return {
+    commentId: c.id,
+    issueId: issue.issueId,
+    issueKey: issue.issueKey,
+    projectId: issue.projectId,
+    createdAt: c.createdAt,
+    authorId: c.authorId,
+    authorKind,
+    isPublic: c.public,
+    snippets,
+    bodyHash: ic.bodyHash,
+    links: ic.links.filter((l) => l.pageId).map((l) => ({ pageId: l.pageId!, kind: l.kind })),
+    values: ic.values.map((v) => ({ key: v.key, kind: v.kind, raw: v.raw, offset: v.start })),
+    terms: ic.terms,
+    termCount: ic.termCount,
+  };
+}
+
+export interface IndexIssueResult {
+  indexed: number;
+  unchanged: number;
+  removed: number;
+}
+
+/** Re-read every comment on one request; add, update, and drop deleted ones. */
+export async function indexIssue(d: Deps, issue: IssueInfo, values?: ValueOptions): Promise<IndexIssueResult> {
+  const opts = values ?? valueOptions(await settingsOf(d));
+  const jira = jiraApp(d);
+  const [comments, reporterId] = await Promise.all([jira.allRequestComments(issue.issueKey), jira.requestReporter(issue.issueKey)]);
+  const now = d.now();
+  const result: IndexIssueResult = { indexed: 0, unchanged: 0, removed: 0 };
+  const seen = new Set<string>();
+  for (const c of comments) {
+    seen.add(c.id);
+    const outcome: IndexOutcome = await indexCommentRow(d.db, toIndexRow(issue, c, reporterId, opts), now);
+    if (outcome === 'unchanged') result.unchanged++;
+    else result.indexed++;
+  }
+  for (const id of await commentIdsForIssue(d.db, issue.issueId)) {
+    if (!seen.has(id)) {
+      await removeComment(d.db, id);
+      result.removed++;
+    }
+  }
+  return result;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Backfill: page through opted-in projects with the enhanced JQL search, one page per invocation,
+// cursor stored in the job row so a crash resumes where it stopped.
+
+export interface BackfillCursor {
+  nextPageToken: string | null;
+  jql: string;
+}
+
+export const ISSUES_PER_STEP = 25;
+
+export function backfillJql(projectKeys: readonly string[], retentionDays: number): string {
+  const keys = projectKeys.map((k) => `"${k}"`).join(', ');
+  return `project in (${keys}) AND updated >= -${retentionDays}d ORDER BY created ASC`;
+}
+
+export async function startBackfill(d: Deps, actorId: string): Promise<string | null> {
+  const s = await settingsOf(d);
+  if (!s.projectKeys.length) return null;
+  const id = await createJob(d.db, 'backfill', `projects:${s.projectKeys.join(',')}`.slice(0, 255), d.now());
+  await updateJob(d.db, id, { cursor: { nextPageToken: null, jql: backfillJql(s.projectKeys, s.retentionDays) } satisfies BackfillCursor, now: d.now() });
+  await audit(d.db, { at: d.now(), actorId, action: 'backfill.start', targetType: 'job', targetId: id, detail: { projects: s.projectKeys.length } });
+  await d.enqueue([{ type: 'backfill', jobId: id }]);
+  return id;
+}
+
+/** Process one page. Returns true when the job has more work and was re-queued. */
+export async function backfillStep(d: Deps, jobId: string): Promise<boolean> {
+  const job = await getJob<BackfillCursor>(d.db, jobId);
+  if (!job || !job.cursor || job.state === 'done' || job.state === 'cancelled' || job.state === 'failed') return false;
+  const values = valueOptions(await settingsOf(d));
+  try {
+    const page = await jiraApp(d).search(job.cursor.jql, job.cursor.nextPageToken, ISSUES_PER_STEP);
+    for (const issue of page.issues) await indexIssue(d, { issueId: issue.id, issueKey: issue.key, projectId: issue.projectId }, values);
+    const done = job.done + page.issues.length;
+    const more = page.nextPageToken !== null && page.issues.length > 0;
+    await updateJob(d.db, jobId, { state: more ? 'running' : 'done', cursor: { ...job.cursor, nextPageToken: page.nextPageToken }, done, now: d.now() });
+    await d.publish(CHANNEL, { kind: 'backfill', id: jobId, done, total: null, state: more ? 'running' : 'done' });
+    if (more) await d.enqueue([{ type: 'backfill', jobId }]);
+    return more;
+  } catch (e) {
+    await updateJob(d.db, jobId, { state: 'failed', error: safeError(e), now: d.now() });
+    await d.publish(CHANNEL, { kind: 'backfill', id: jobId, done: job.done, total: null, state: 'failed' });
+    return false;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Retention: drop indexed comments older than the configured window, in bounded batches.
+
+export async function purgeExpired(d: Deps, batch = 500): Promise<number> {
+  const s = await settingsOf(d);
+  const cutoff = new Date(Date.parse(d.now()) - s.retentionDays * 86_400_000).toISOString();
+  const ids = await commentsOlderThan(d.db, cutoff, batch);
+  for (const id of ids) await removeComment(d.db, id);
+  if (ids.length === batch) await d.enqueue([{ type: 'retention' }]);
+  return ids.length;
+}
