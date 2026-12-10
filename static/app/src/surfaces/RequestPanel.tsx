@@ -14,9 +14,9 @@ export function RequestPanel() {
   if (!result) return <Loading label="Checking this request" />;
   if (!result.ok) return <Failure result={result} />;
   const items = result.data.filter((e) => e.state !== 'dismissed');
-  if (items.length === 0) return <div style={{ padding: 8 }}><Text as="p" color="color.text.subtle">{MSG.panelEmpty}</Text></div>;
+  if (items.length === 0) return <main style={{ padding: 8 }}><Text as="p" color="color.text.subtle">{MSG.panelEmpty}</Text></main>;
   return (
-    <div style={{ padding: 8 }}>
+    <main style={{ padding: 8 }}>
     <Stack space="space.300">
       {items.map((e) => (
         <Stack key={e.id} space="space.100">
@@ -32,6 +32,6 @@ export function RequestPanel() {
         </Stack>
       ))}
     </Stack>
-    </div>
+    </main>
   );
 }

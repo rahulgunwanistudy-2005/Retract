@@ -1,5 +1,27 @@
 # Status
 
+## 11 Dec 2026
+
+**Everything that can be done without a site is done. Code freeze is 19 Dec.**
+- Accessibility: `static/app/test/a11y.test.tsx` renders all four surfaces against the demo
+  fixture and runs axe-core. It found surfaces without a `main` landmark and a skipped heading level
+  on the global page; both are fixed and the four checks pass. Colour contrast cannot be computed in
+  jsdom, so that rule relies on Atlassian design tokens.
+- Benchmark at 20,000 agent replies meets both targets locally (candidates p95 218 ms, rescan p95
+  1,288 ms; BENCH.md, D20). To be rerun on Forge SQL.
+- Seeder and judge guide written; the seeded data reproduces the offline eval tiers exactly in
+  `test/seed.test.ts`.
+- Platform facts: the JSM service desk list endpoint is now read in the docs, and no Marketplace app
+  is named Retract (PLATFORM.md). Probes 1 to 9 still need a site.
+- Tests: engine 220, backend 43 (TiDB v8.5.1), UI 4. Strict typecheck clean across all packages.
+
+**Blocked on the account owner, in this order:**
+1. `npx forge login` with an Atlassian API token (Forge CLI 15.1.0 is installed; 16.1.0 is out).
+2. A dev site with Jira Service Management, Confluence and Rovo.
+3. Then: `forge lint`, `forge register`, `forge deploy`, `forge install` for Jira and Confluence,
+   probes 1 to 9, `npm run seed`, a walk through JUDGE_GUIDE.md, the bench on Forge SQL, and the
+   demo video.
+
 ## 19 Nov 2026 (day 1, later)
 
 **Phases 2 and 3 (platform wiring, UI): code complete and tested locally; not yet deployed.**

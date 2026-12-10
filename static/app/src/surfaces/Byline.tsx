@@ -76,7 +76,7 @@ export function Byline() {
   if (!result.ok) return <Failure result={result} />;
   const { monitored, canEdit, claims } = result.data;
   return (
-    <div style={{ padding: 16, maxWidth: 520 }}>
+    <main style={{ padding: 16, maxWidth: 520 }}>
       {!monitored ? (
         <Text as="p" color="color.text.subtle">{MSG.bylineNotMonitored}</Text>
       ) : claims.length === 0 ? (
@@ -84,6 +84,6 @@ export function Byline() {
       ) : (
         claims.map((c) => <Claim key={c.id} c={c} canEdit={canEdit} onDone={() => void reload()} />)
       )}
-    </div>
+    </main>
   );
 }

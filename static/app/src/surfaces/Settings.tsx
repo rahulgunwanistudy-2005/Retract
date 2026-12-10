@@ -94,7 +94,7 @@ export function Settings() {
   }
 
   return (
-    <div className="rt-main">
+    <main className="rt-main">
       <Stack space="space.400">
         <Heading size="large" as="h1">
           Retract settings
@@ -183,6 +183,6 @@ export function Settings() {
           {jobNotice ? <Notice {...jobNotice} /> : null}
         </Stack>
       </Stack>
-    </div>
+    </main>
   );
 }

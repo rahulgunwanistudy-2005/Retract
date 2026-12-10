@@ -110,3 +110,18 @@ comments per second, which would make a 20,000-comment backfill take over half a
 comments still go through the per-comment path, which removes children and keeps statistics exact.
 `rebuildStats` now runs after the daily retention purge so any drift from an interrupted batch is
 repaired within a day.
+
+## D20 (19 Nov 2026): Latency work, and what the local numbers can and cannot show
+The first 20,000-reply run of `scripts/bench.ts` missed both targets (candidates p95 768 ms against
+300 ms; rescan p50 13.6 s against 3 s). Profiling found two real causes, both fixed:
+`sentCommentIds` scanned the whole exposure table (now `idx_exposure_sent`, migration v015), and
+`loadCandidates` made its document, link and term-frequency queries one after another in chunks of
+200 (now concurrent, chunks of 1,000). After the fixes the committed run in BENCH.md meets both
+targets (candidates p95 218 ms, rescan p95 1,288 ms) and EXPLAIN shows only index range scans and
+batched point gets.
+
+The same queries varied by up to 30 times between identical runs because local TiDB shares a small
+Docker VM with unrelated containers, so BENCH.md records a `SELECT 1` round trip next to the results
+to show how loaded the machine was. Local numbers prove the query plans are sound; they do not
+predict Forge SQL, which is remote and has per-query limits. The benchmark gets rerun against Forge
+SQL (probe 7) once the app is deployed, and the submission quotes whichever number is worse.

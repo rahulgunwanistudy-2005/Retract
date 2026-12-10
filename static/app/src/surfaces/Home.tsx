@@ -91,7 +91,10 @@ function Detail({ id }: { id: string }) {
     <Stack space="space.300">
       <Stack space="space.100">
         <Inline space="space.100" alignBlock="center" shouldWrap>
-          <Text color="color.text.subtle">{r.subject} in</Text>
+          <Heading size="small" as="h2">
+            {r.subject}
+          </Heading>
+          <Text color="color.text.subtle">in</Text>
           {r.page.url && d.pageVisible ? (
             <Button appearance="subtle" spacing="compact" onClick={() => void router.open(r.page.url!)}>
               {r.page.title}
