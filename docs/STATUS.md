@@ -17,7 +17,8 @@
 
 **Blocked on the account owner, in this order:**
 1. `npx forge login` with an Atlassian API token (Forge CLI 15.1.0 is installed; 16.1.0 is out).
-2. A dev site with Jira Service Management, Confluence and Rovo.
+2. No separate site is needed: `forge site provision` creates a demo site with JSM, Confluence
+   and Rovo (PLATFORM.md, Development site).
 3. Then: `forge lint`, `forge register`, `forge deploy`, `forge install` for Jira and Confluence,
    probes 1 to 9, `npm run seed`, a walk through JUDGE_GUIDE.md, the bench on Forge SQL, and the
    demo video.

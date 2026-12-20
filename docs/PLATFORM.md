@@ -113,3 +113,19 @@ Then, with `URL` set to the printed web trigger URL:
 | 8 | Realtime subscribe from `jira:globalPage` | Main app, Phase 3 | VERIFY |
 | 9 | Runs on Atlassian eligibility command | `npx forge eligibility --help` after login | VERIFY |
 | 10 | Name collision for "Retract" on Marketplace | Marketplace search | Checked 11 Dec 2026: no listing named Retract in the top 20 of 431 hits for "Retract" (closest: RestrictPulse, Restriction Cascade); recheck before listing |
+
+## Development site (read 20 Dec 2026)
+
+- `forge site provision` creates one demo site per developer with enterprise editions of Jira,
+  Confluence, Jira Service Management and Rovo, active 90 days; `forge install --demo-site` installs
+  onto it. Source: developer.atlassian.com/platform/forge/provision-a-demo-development-site/
+- The free Cloud Developer Bundle (go.atlassian.com/cloud-dev) has Jira, Confluence and one JSM
+  agent, but Codegeist 2026 entrants report no Rovo Chat or agents on it, especially for accounts on
+  personal email domains (community.developer.atlassian.com/t/103526, unsolved). Use the demo site.
+- `forge login` asks for the account email and an API token created at
+  id.atlassian.com/manage-profile/security/api-tokens with "Create API token with scopes", app
+  Forge. Source: developer.atlassian.com/platform/forge/getting-started/
+- Local note: npm 11 holds back install scripts until approved; `keytar` (keychain) and
+  `@forge/cli` are approved in package.json `allowScripts`, otherwise `forge login` cannot store
+  the token.
+
