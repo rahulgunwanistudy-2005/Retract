@@ -28,7 +28,10 @@ on the dev site. **VERIFY** = still open; the probe that settles it is named.
 | `confluence:contentBylineItem` | `title`, `tooltip`, `icon`, `viewportSize`; extension context carries `content.id` and `space.key`. | V | .../manifest-reference/modules/confluence-content-byline-item/ |
 | `scheduledTrigger` | `interval`: `fiveMinute`, `hour`, `day` or `week`; handler receives `{ context }`. | V | .../manifest-reference/modules/scheduled-trigger/ |
 | `consumer` + async events | `{ key, queue, function }`; handler `(event, context)` reads `event.body`. `Queue.push` takes at most 50 events and 200 KB per call. Consumer timeout up to 900 s. A thrown error retries with backoff. | V | .../runtime-reference/async-events-api/ |
-| `resources` / `resource:` references | A module `icon` or agent `prompt` can point into a resource as `resource:<key>;<path>`. | VERIFY on first `forge lint` | .../manifest-reference/resources |
+| `resources` / `resource:` references | A module `icon` or agent `prompt` can point into a resource as `resource:<key>;<path>`. | V: `forge lint` and `forge deploy` accept it (21 Dec 2026) | .../manifest-reference/resources |
+| Module keys | Unique across every module type, functions included: a `function` key that repeats an `action` or `scheduledTrigger` key is a lint error. Function keys carry a `-fn` suffix. | V: `forge lint` (21 Dec 2026) | .../manifest-reference/modules |
+| `function.timeoutSeconds` | Only on functions used by `consumer` or `scheduledTrigger`; a `trigger` function keeps the default. | V: `forge lint` (21 Dec 2026) | .../limits-invocation/ |
+| `app.rovo` | Required with `rovo:skill` or `rovo:mcp` (enforced from 5 Jan 2027): `tag` (max 8), `description` (max 100), `keywords` (combined max 50). | V: read 21 Dec 2026; `forge lint` clean | .../manifest-reference/#rovo |
 
 ## Events (read 19 Nov 2026)
 
@@ -109,12 +112,18 @@ Then, with `URL` set to the printed web trigger URL:
 | 4 | How shared articles and pasted links look in comment ADF; real tiny-link format | Share an article from the portal and paste links in a comment, then `?p=jsm`; compare `v1.tinyui` from probe 2 with `encodeTinyLink(pageId)` | VERIFY |
 | 5 | Model IDs, JSON reliability, latency, credit cost | `curl "$URL?p=llm"` | VERIFY |
 | 6 | `rovo:mcp` deploys; Studio agent sees tools; external client connects after admin toggle | Main app, Phase 4 | VERIFY |
-| 7 | Migrations, indexes, FULLTEXT, `UUID_TO_BIN`, UNION, query policy | `curl "$URL?p=sql"` | VERIFY (design assumes no FULLTEXT) |
+| 7 | Migrations, indexes, FULLTEXT, `UUID_TO_BIN`, UNION, query policy | `curl "$URL?p=sql"` | Partly V (21 Dec 2026): all 15 migrations ran on Forge SQL from the install trigger inside the default timeout (`migrations applied: 15` in `forge logs`). Query latency still to measure. |
 | 8 | Realtime subscribe from `jira:globalPage` | Main app, Phase 3 | VERIFY |
-| 9 | Runs on Atlassian eligibility command | `npx forge eligibility --help` after login | VERIFY |
+| 9 | Runs on Atlassian eligibility | `forge deploy` output | V (21 Dec 2026): deploy of 2.0.0 to development reports it eligible for Runs on Atlassian |
 | 10 | Name collision for "Retract" on Marketplace | Marketplace search | Checked 11 Dec 2026: no listing named Retract in the top 20 of 431 hits for "Retract" (closest: RestrictPulse, Restriction Cascade); recheck before listing |
 
 ## Development site (read 20 Dec 2026)
+
+Provisioned 21 Dec 2026: `one-atlas-m8w1v.atlassian.net`, expires 21 Mar 2027. The app is
+registered, deployed to the development environment and installed in Jira and Confluence.
+The root tsconfig must not set `noEmit` or `declaration`: the Forge bundler (ts-loader) needs emit,
+and declarations land next to the sources.
+
 
 - `forge site provision` creates one demo site per developer with enterprise editions of Jira,
   Confluence, Jira Service Management and Rovo, active 90 days; `forge install --demo-site` installs

@@ -1,5 +1,19 @@
 # Status
 
+## 21 Dec 2026
+
+**Deployed.** Logged in, demo site provisioned (`one-atlas-m8w1v.atlassian.net`), app registered,
+`forge lint` clean, deployed to development and installed in Jira and Confluence.
+- First lint found 9 errors, all fixed: function keys repeated action and scheduled trigger keys;
+  the install trigger function set a timeout it may not have; `app.rovo` metadata added.
+- The bundler needed emit, so `noEmit` and declarations are off in the root tsconfig (typecheck
+  still passes `--noEmit`).
+- Install ran all 15 migrations on Forge SQL. Deploy reports the app eligible for Runs on Atlassian.
+- Tests: engine 220, backend 43, UI 4.
+
+**Next:** sign in to the site, open the surfaces, probes 1 to 8, seed the demo scenario, judge
+guide walk-through, bench on Forge SQL, video, Devpost (closes 22 Dec 12:00 PT).
+
 ## 11 Dec 2026
 
 **Everything that can be done without a site is done. Code freeze is 19 Dec.**

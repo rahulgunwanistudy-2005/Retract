@@ -1,9 +1,16 @@
 # Retract. `forge register` writes the real app id into app.id; every other value is final.
 # Module and property names are checked against the Forge docs in docs/PLATFORM.md.
 app:
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/e5d11bec-f214-410c-9d9a-45fb417a3808
   runtime:
     name: nodejs24.x
+  rovo:
+    tag: retract
+    description: Finds customers told a fact the knowledge base later corrected, and stages fixes
+    keywords:
+      - kb-corrections
+      - outdated-facts
+      - customer-replies
   compatibility:
     jira:
       required: true
@@ -65,17 +72,17 @@ modules:
       function: on-job
   scheduledTrigger:
     - key: daily-maintenance
-      function: daily-maintenance
+      function: daily-maintenance-fn
       interval: day
     - key: hourly-maintenance
-      function: hourly-maintenance
+      function: hourly-maintenance-fn
       interval: hour
 
   # ---- Rovo: actions, agent, skill, and the same actions over MCP
   action:
     - key: check-claim
       name: Check a reply for outdated facts
-      function: check-claim
+      function: check-claim-fn
       actionVerb: GET
       description: |
         Check a draft customer reply against knowledge base corrections. Returns any fact in the text that an article has since corrected, with the current value and the article. Use before sending a reply that quotes a policy, limit, price, date or plan.
@@ -87,7 +94,7 @@ modules:
           description: The full text of the draft reply to check.
     - key: list-retractions
       name: List retractions
-      function: list-retractions
+      function: list-retractions-fn
       actionVerb: GET
       description: |
         List corrected knowledge base facts and how many customers were told the old version, newest first. Optionally filter by article title or state.
@@ -104,7 +111,7 @@ modules:
           description: One of scanning, ready, remediating, closed.
     - key: get-exposures
       name: Get corrections for a request
-      function: get-exposures
+      function: get-exposures-fn
       actionVerb: GET
       description: |
         For one service request, list the outdated facts an agent told this customer, the evidence, and the state of each correction draft.
@@ -116,7 +123,7 @@ modules:
           description: The request key, for example SUP-123.
     - key: explain-retraction
       name: Explain a retraction
-      function: explain-retraction
+      function: explain-retraction-fn
       actionVerb: GET
       description: |
         Explain one retraction in plain words: what the article said, when it was wrong, when it was corrected, and how many customers were affected.
@@ -128,7 +135,7 @@ modules:
           description: The id returned by list-retractions.
     - key: stage-correction
       name: Stage a correction draft
-      function: stage-correction
+      function: stage-correction-fn
       actionVerb: UPDATE
       description: |
         Replace the draft correction for one affected request with new text. This only stages the draft; an agent must still approve and send it in Retract.
@@ -196,25 +203,24 @@ modules:
       handler: index.onCommentEvent
     - key: on-lifecycle
       handler: index.onLifecycle
-      timeoutSeconds: 120
     - key: on-job
       handler: index.onJob
       timeoutSeconds: 600
-    - key: daily-maintenance
+    - key: daily-maintenance-fn
       handler: index.dailyMaintenance
       timeoutSeconds: 300
-    - key: hourly-maintenance
+    - key: hourly-maintenance-fn
       handler: index.hourlyMaintenance
       timeoutSeconds: 300
-    - key: check-claim
+    - key: check-claim-fn
       handler: index.checkClaim
-    - key: list-retractions
+    - key: list-retractions-fn
       handler: index.listRetractions
-    - key: get-exposures
+    - key: get-exposures-fn
       handler: index.getExposures
-    - key: explain-retraction
+    - key: explain-retraction-fn
       handler: index.explainRetraction
-    - key: stage-correction
+    - key: stage-correction-fn
       handler: index.stageCorrection
 
 resources:
