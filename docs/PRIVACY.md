@@ -31,6 +31,17 @@ This page lists every kind of data Retract stores, why, and for how long. The sc
 | Settings (key-value store) | Opted-in spaces and projects, thresholds, retention, tone, reply visibility | Configuration | Until uninstall |
 | LLM caches (key-value store) | The chosen model id; per-sentence judgements on article text, keyed by a hash | Fewer model calls | Model id one hour; judgements until uninstall |
 
+### Personal data
+
+Retract does store some personal data: the Atlassian account ids of people who edit articles, reply
+to requests and make decisions, and short pieces of agent replies, which can include a name the
+agent typed ("Hi Lena"). It does not store profile details such as display names or email addresses.
+
+Atlassian asks apps that store personal data to report the account ids they hold every week, so
+that closed accounts can be erased
+([user privacy guide](https://developer.atlassian.com/platform/forge/user-privacy-guidelines/)).
+Retract does not do this yet. Until it does, uninstalling the app erases everything it holds.
+
 ### What is never stored
 
 - **Anything a customer wrote.** Comments by the reporter or by portal-only accounts are read,
@@ -80,3 +91,8 @@ ranking statistics. Admins set the period between 30 and 1,095 days.
 
 Uninstalling the app deletes its Forge SQL database and key-value store for the site. Comments that
 Retract posted were written by agents into JSM and stay there, as any agent reply would.
+
+## Contact
+
+Questions or requests about data: open an issue at
+https://github.com/rahulgunwanistudy-2005/Retract/issues.
