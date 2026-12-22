@@ -19,6 +19,11 @@ type ClassifyResult = { ok: true; status: Decision; retractionId: string | null 
 const DONE: Record<Exclude<PageClaim['status'], 'pending'>, string> = { correction: 'It was wrong', change: 'The policy changed', ignored: 'Not a fact' };
 const RESULT: Record<Decision, string> = { correction: MSG.correctionStarted, change: MSG.policyChanged, ignored: MSG.ignored };
 
+async function openAffected(): Promise<void> {
+  const to = await homePath();
+  if (to) await router.open(to);
+}
+
 function Claim({ c, canEdit, onDone }: { c: PageClaim; canEdit: boolean; onDone: () => void }) {
   const [busy, setBusy] = useState<Decision | null>(null);
   const [notice, setNotice] = useState<NoticeState | null>(null);
@@ -65,7 +70,7 @@ function Claim({ c, canEdit, onDone }: { c: PageClaim; canEdit: boolean; onDone:
           <Inline space="space.100" alignBlock="center">
             <Lozenge appearance={c.status === 'correction' ? 'removed' : 'default'}>{DONE[c.status]}</Lozenge>
             {c.status === 'correction' ? (
-              <Button appearance="subtle" spacing="compact" onClick={() => void homePath().then((to) => to && router.open(to))}>
+              <Button appearance="subtle" spacing="compact" onClick={() => void openAffected()}>
                 See affected requests
               </Button>
             ) : null}
