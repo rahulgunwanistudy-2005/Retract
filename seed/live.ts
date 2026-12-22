@@ -63,6 +63,8 @@ export interface SeedHooks {
   log: (line: string) => void;
   /** Pause between phases so version and comment timestamps never tie. */
   pause: () => Promise<void>;
+  /** Wait between replies sent while the article is wrong, so they spread over the window. */
+  between?: () => Promise<void>;
 }
 
 interface PageDto {
@@ -235,6 +237,7 @@ export async function seedSite(http: Http, cfg: SeedConfig, state: SeedState, ho
       s.posted.push(c.id);
       hooks.log(`${key}: ${c.author === 'agent' ? (c.public ? 'reply' : 'internal note') : 'customer request'} (${c.id})`);
       await save();
+      if (phase === 'wrong') await hooks.between?.();
     }
   };
 

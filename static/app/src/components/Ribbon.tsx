@@ -70,8 +70,8 @@ export function Ribbon({ wrongSinceAt, wrongSinceVersion, correctedAt, versions,
       </div>
       <Box>
         <Text as="p">
-          The article was wrong from {at(wrongSinceAt)} (version {wrongSinceVersion}) to {at(correctedAt)}, {duration(to - from)}. In that window agents told{' '}
-          {plural(n('exact') + n('probable'), 'customer', 'customers')} the old value ({n('exact')} exact, {n('probable')} likely), and {plural(n('possible'), 'more request needs', 'more requests need')} a decision.
+          The article was wrong from {at(wrongSinceAt)} (version {wrongSinceVersion}) to {at(correctedAt)}, {duration(to - from)}. In that window{' '}
+          {plural(n('exact') + n('probable'), 'request', 'requests')} got the old answer ({n('exact')} exact, {n('probable')} likely), and {plural(n('possible'), 'more needs', 'more need')} a decision.
         </Text>
       </Box>
     </Stack>

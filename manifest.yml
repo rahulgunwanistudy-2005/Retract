@@ -97,7 +97,7 @@ modules:
       function: list-retractions-fn
       actionVerb: GET
       description: |
-        List corrected knowledge base facts and how many customers were told the old version, newest first. Optionally filter by article title or state.
+        List corrected knowledge base facts and how many requests got the old version, newest first. Optionally filter by article title or state.
       inputs:
         pageTitle:
           title: Article title contains
@@ -126,7 +126,7 @@ modules:
       function: explain-retraction-fn
       actionVerb: GET
       description: |
-        Explain one retraction in plain words: what the article said, when it was wrong, when it was corrected, and how many customers were affected.
+        Explain one retraction in plain words: what the article said, when it was wrong, when it was corrected, and how many requests were affected.
       inputs:
         retractionId:
           title: Retraction id

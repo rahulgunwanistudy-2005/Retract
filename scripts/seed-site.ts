@@ -19,6 +19,9 @@
  *   export SEED_NEW_SPACE='CAREKB:Help Center 2' SEED_NEW_PROJECT='CARE:Customer Care'
  *   export SEED_CUSTOMER_EMAIL='care-{n}@example.com' SEED_STATE=.state-care.json
  *
+ * Replies post back to back. To spread the ones sent while the article is wrong, so the timeline looks
+ * like a real day, add seconds between them (about 45 replies): export SEED_PACE_SECONDS=45
+ *
  * Progress is saved to seed/.state.json; run again to resume after an interruption.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -122,6 +125,8 @@ const named = (field: string, env: string): Record<string, { key: string; name: 
 const file = new URL(`../seed/${process.env['SEED_STATE'] ?? '.state.json'}`, import.meta.url);
 const state: SeedState = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as SeedState) : emptyState();
 
+const pace = Math.max(0, Number(process.env['SEED_PACE_SECONDS'] ?? 0) || 0);
+
 const run = () =>
   seedSite(
     new Http(transport),
@@ -140,6 +145,7 @@ const run = () =>
       save: (s) => writeFileSync(file, JSON.stringify(s, null, 2)),
       log: (line) => console.log(line),
       pause: () => new Promise((r) => setTimeout(r, 2000)),
+      between: () => new Promise((r) => setTimeout(r, pace * 1000 * (0.4 + 1.2 * Math.random()))),
     },
   );
 
