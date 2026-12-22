@@ -10,7 +10,7 @@ import { call } from '../api';
 import { MSG, SEND_RESULT, TIER, dateLabel, plural } from '../copy';
 import { settingsPath } from '../links';
 import { useProgress, useResolver } from '../hooks';
-import type { ExposureView, Overview, RetractionDetail, RetractionSummary, SendOutcome, Tier } from '../types';
+import type { DecisionOutcome, ExposureView, Overview, RetractionDetail, RetractionSummary, SendOutcome, Tier } from '../types';
 import { ExposureCard } from '../components/ExposureCard';
 import { Fact } from '../components/Fact';
 import { Ribbon } from '../components/Ribbon';
@@ -19,6 +19,7 @@ import { Notice, type NoticeState } from '../components/Notice';
 
 const TIERS: Tier[] = ['exact', 'probable', 'possible'];
 const SEND_BATCH = 10;
+const APPROVE_BATCH = 5;
 
 async function openSettings(): Promise<void> {
   const to = await settingsPath();
@@ -49,6 +50,7 @@ function Detail({ id }: { id: string }) {
   const { result, reload } = useResolver<RetractionDetail | null>('retraction', { id });
   const [selected, setSelected] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [approving, setApproving] = useState<Tier | null>(null);
   const [notice, setNotice] = useState<NoticeState | null>(null);
   const scanning = result?.ok && result.data?.retraction.state === 'scanning';
   useProgress(() => void reload());
@@ -69,6 +71,27 @@ function Detail({ id }: { id: string }) {
   const r = d.retraction;
   const approved = d.exposures.filter((e) => e.state === 'approved');
   const byTier = (t: Tier) => d.exposures.filter((e) => e.tier === t);
+  const drafted = (t: Tier) => byTier(t).filter((e) => e.state === 'drafted').length;
+
+  /** Approve every drafted correction in one tier. Possible matches have no draft, so they stay single decisions. */
+  async function approveTier(t: Tier) {
+    setApproving(t);
+    setNotice(null);
+    const ids = byTier(t).filter((e) => e.state === 'drafted').map((e) => e.id);
+    let done = 0;
+    let problem: string | null = null;
+    for (let i = 0; i < ids.length && !problem; i += APPROVE_BATCH) {
+      const results = await Promise.all(ids.slice(i, i + APPROVE_BATCH).map((id) => call<DecisionOutcome>('approve', { id })));
+      for (const res of results) {
+        if (!res.ok) problem = res.error === 'forbidden' ? MSG.forbidden(res.need) : MSG.failed;
+        else if (res.data.ok) done++;
+        else problem = MSG.invalidState;
+      }
+    }
+    setApproving(null);
+    setNotice(problem ? { kind: 'error', text: `${plural(done, 'draft', 'drafts')} approved. ${problem}` } : { kind: 'success', text: `${plural(done, 'draft', 'drafts')} approved. Nothing is sent until you select Send approved.` });
+    void reload();
+  }
 
   async function sendApproved() {
     setSending(true);
@@ -102,9 +125,9 @@ function Detail({ id }: { id: string }) {
           </Heading>
           <Text color="color.text.subtle">in</Text>
           {r.page.url && d.pageVisible ? (
-            <Button appearance="subtle" spacing="compact" onClick={() => void router.open(r.page.url!)}>
+            <button type="button" className="rt-link" onClick={() => void router.open(r.page.url!)}>
               {r.page.title}
-            </Button>
+            </button>
           ) : (
             <Text color="color.text.subtle">{r.page.title}</Text>
           )}
@@ -133,9 +156,16 @@ function Detail({ id }: { id: string }) {
       {TIERS.map((t) =>
         byTier(t).length ? (
           <Stack key={t} space="space.150">
-            <Heading size="small" as="h3">
-              {`${TIER[t]} (${byTier(t).length})`}
-            </Heading>
+            <Inline spread="space-between" alignBlock="center" space="space.100" shouldWrap>
+              <Heading size="small" as="h3">
+                {`${TIER[t]} (${byTier(t).length})`}
+              </Heading>
+              {drafted(t) > 1 ? (
+                <Button isLoading={approving === t} isDisabled={approving !== null && approving !== t} onClick={() => void approveTier(t)}>
+                  {`Approve all ${drafted(t)}`}
+                </Button>
+              ) : null}
+            </Inline>
             {byTier(t).map((e: ExposureView) => (
               <ExposureCard key={e.id} exposure={e} oldValue={r.oldValue} selected={selected === e.id} onChanged={() => void reload()} />
             ))}

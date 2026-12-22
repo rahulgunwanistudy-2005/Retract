@@ -78,6 +78,8 @@ export interface ScanResult {
   exact: number;
   probable: number;
   possible: number;
+  /** Where the draft came from, and why the model's was not used. Codes only, for the log. */
+  draft: string;
 }
 
 const CAP_LINK = 1000;
@@ -150,6 +152,7 @@ export async function scanRetraction(d: Deps, retractionId: string): Promise<Sca
     exact: items.filter((i) => i.tier === 'exact').length,
     probable: items.filter((i) => i.tier === 'probable').length,
     possible: items.filter((i) => i.tier === 'possible').length,
+    draft: draft ? draft.source + (draft.why ? `(${draft.why})` : '') : 'none',
   };
   await d.publish(CHANNEL, { kind: 'scan', id: retractionId, done: result.exact + result.probable + result.possible, total: result.candidates, state: 'done' });
   return result;
@@ -159,7 +162,7 @@ export async function scanRetraction(d: Deps, retractionId: string): Promise<Sca
  * One draft per retraction. Retract never stores customer names, so the draft greets without one
  * and is identical for every request; the agent can personalise it before approving.
  */
-async function draftFor(d: Deps, settings: Settings, claim: ClaimChange, pageTitle: string, pageUrl: string): Promise<{ text: string; source: 'llm' | 'template' }> {
+async function draftFor(d: Deps, settings: Settings, claim: ClaimChange, pageTitle: string, pageUrl: string): Promise<{ text: string; source: 'llm' | 'template'; why: string }> {
   const facts: DraftFacts = {
     customerName: null,
     subject: claim.subject,
@@ -175,10 +178,12 @@ async function draftFor(d: Deps, settings: Settings, claim: ClaimChange, pageTit
   const lint = { newValueKey: claim.newValueKey, oldValueKey: claim.oldValueKey, pageUrl, allowedQuotes: [claim.oldSentence, claim.newSentence ?? ''], values: valueOptions(settings) };
   const llm = await llmOf(d, settings, 'quality');
   let llmDraft: string | null = null;
+  let why = settings.llmEnabled ? 'no model available' : 'turned off';
   if (llm) {
     const res = await llmJson(llm, draftPrompt({ ...facts, tone: settings.tone }), DraftReply);
     if (res.ok) llmDraft = res.value.draft;
+    else why = res.error.slice(0, 200);
   }
   const chosen = chooseDraft(llmDraft, facts, lint);
-  return { text: chosen.text, source: chosen.source };
+  return { text: chosen.text, source: chosen.source, why: chosen.source === 'llm' ? '' : chosen.problems.join(',') || why };
 }

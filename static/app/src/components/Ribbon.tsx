@@ -30,10 +30,11 @@ export function Ribbon({ wrongSinceAt, wrongSinceVersion, correctedAt, versions,
   const to = Date.parse(correctedAt);
   const span = Math.max(to - from, 3_600_000);
   const before = versions.filter((v) => v.number < wrongSinceVersion).sort((a, b) => b.number - a.number)[0];
-  const start = Math.min(before ? Date.parse(before.createdAt) : from - span * 0.15, from - span * 0.08);
+  // Give the wrong window most of the width; an earlier version further back sits at the left edge.
+  const start = from - Math.min(before ? from - Date.parse(before.createdAt) : span * 0.15, span * 0.35) - span * 0.04;
   const end = to + span * 0.1;
   const pos = (t: number) => `${Math.min(100, Math.max(0, ((t - start) / (end - start)) * 100)).toFixed(2)}%`;
-  const shown = versions.filter((v) => Date.parse(v.createdAt) >= start && Date.parse(v.createdAt) <= end);
+  const shown = versions.filter((v) => v === before || (Date.parse(v.createdAt) >= start && Date.parse(v.createdAt) <= end));
   const live = exposures.filter((e) => e.state !== 'dismissed');
   // Within two days the dates alone do not tell the ends apart, so show the times.
   const at = to - from < 2 * 86_400_000 ? dateTimeLabel : dateLabel;
@@ -48,7 +49,7 @@ export function Ribbon({ wrongSinceAt, wrongSinceVersion, correctedAt, versions,
         {shown.map((v) => {
           const key = v.number === wrongSinceVersion || v.number === correctionVersion;
           return (
-            <div key={v.number} aria-hidden="true" style={{ position: 'absolute', left: pos(Date.parse(v.createdAt)), top: '50%', transform: 'translateX(-50%)', textAlign: 'center' }}>
+            <div key={v.number} aria-hidden="true" style={{ position: 'absolute', left: `max(12px, ${pos(Date.parse(v.createdAt))})`, top: '50%', transform: 'translateX(-50%)', textAlign: 'center' }}>
               <div style={{ width: 2, height: key ? 14 : 8, margin: '0 auto', background: key ? token('color.border.bold', '#758195') : token('color.border', '#091e4224') }} />
               <span style={{ font: token('font.body.small', '400 12px/16px ui-sans-serif, system-ui, sans-serif'), padding: '0 2px', background: token('elevation.surface', '#fff'), color: key ? token('color.text', '#172b4d') : token('color.text.subtlest', '#626f86') }}>{key ? <strong>v{v.number}</strong> : `v${v.number}`}</span>
             </div>

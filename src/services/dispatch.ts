@@ -15,7 +15,7 @@ export async function handleJob(d: Deps, e: JobEvent): Promise<string> {
       }
       case 'scan': {
         const r = await scanRetraction(d, e.retractionId);
-        return r ? `scan candidates=${r.candidates} exact=${r.exact} probable=${r.probable} possible=${r.possible}` : 'scan missing';
+        return r ? `scan candidates=${r.candidates} exact=${r.exact} probable=${r.probable} possible=${r.possible} draft=${r.draft}` : 'scan missing';
       }
       case 'index-issue': {
         const s = await settingsOf(d);

@@ -3,7 +3,7 @@ import type { ExposureState, SendOutcome, Tier } from './types';
 
 export const TIER: Record<Tier, string> = { exact: 'Exact match', probable: 'Likely match', possible: 'Possible match' };
 export const TIER_HELP: Record<Tier, string> = {
-  exact: 'Linked or quoted the article and stated the wrong value.',
+  exact: 'Linked the article while it was wrong, or repeated its wrong sentence.',
   probable: 'Stated the wrong value about the same subject.',
   possible: 'Talked about the subject without the value. Decide whether it applies.',
 };

@@ -29,3 +29,7 @@ body { margin: 0; background: var(--ds-surface, #fff); color: var(--ds-text, #17
 .rt-diff ins { text-decoration: none; background: var(--ds-background-success, #dcfff1); }
 .rt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .rt-fact { margin: 0; }
+.rt-link { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--ds-link, #0c66e4); cursor: pointer; }
+.rt-link:hover { text-decoration: underline; }
+.rt-link:focus-visible { outline: 2px solid var(--ds-border-focused, #388bff); outline-offset: 2px; border-radius: 2px; }
+.rt-draft { margin: 0; padding: 12px; border-radius: 6px; background: var(--ds-surface-sunken, #f7f8f9); white-space: pre-wrap; overflow-wrap: anywhere; }

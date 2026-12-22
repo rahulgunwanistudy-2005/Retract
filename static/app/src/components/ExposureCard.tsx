@@ -45,12 +45,14 @@ export interface ExposureCardProps {
 }
 
 export function ExposureCard({ exposure: e, oldValue, selected, onChanged, showIssueLink = true }: ExposureCardProps) {
-  const [draft, setDraft] = useState(e.draft ?? '');
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState('');
   const [dismissing, setDismissing] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoticeState | null>(null);
   const editable = EDITABLE.has(e.state);
+  const draft = editing ? text : (e.draft ?? '');
   const changed = draft.trim() !== (e.draft ?? '').trim();
   // The value as written is wrapped in qualifiers ("within 30 days"); highlight the core.
   const core = oldValue?.replace(/^(within|up to|at least|at most|about|around|over|under|max(imum)?|min(imum)?)\s+/i, '') ?? null;
@@ -59,8 +61,11 @@ export function ExposureCard({ exposure: e, oldValue, selected, onChanged, showI
     setBusy(label);
     const r = await call<T>(key, payload);
     setBusy(null);
-    if (r.ok) setNotice(done(r.data));
-    else setNotice({ kind: 'error', text: r.error === 'forbidden' ? MSG.forbidden(r.need) : MSG.failed });
+    if (r.ok) {
+      const outcome = done(r.data);
+      setNotice(outcome);
+      if (outcome.kind === 'success') setEditing(false);
+    } else setNotice({ kind: 'error', text: r.error === 'forbidden' ? MSG.forbidden(r.need) : MSG.failed });
     onChanged();
   }
 
@@ -69,9 +74,9 @@ export function ExposureCard({ exposure: e, oldValue, selected, onChanged, showI
       <Stack space="space.150">
         <Inline space="space.100" alignBlock="center" shouldWrap>
           {showIssueLink ? (
-            <Button appearance="subtle" spacing="compact" onClick={() => void router.open({ target: 'issue', issueKey: e.issueKey })}>
+            <button type="button" className="rt-link" onClick={() => void router.open({ target: 'issue', issueKey: e.issueKey })}>
               {e.issueKey}
-            </Button>
+            </button>
           ) : null}
           <Lozenge appearance={TIER_LOOK[e.tier]}>{TIER[e.tier]}</Lozenge>
           <Lozenge appearance={STATE_LOOK[e.state]}>{STATE[e.state]}</Lozenge>
@@ -89,15 +94,21 @@ export function ExposureCard({ exposure: e, oldValue, selected, onChanged, showI
         {e.state === 'failed' && e.error ? <Text color="color.text.danger">Not sent ({e.error}). The draft is kept; approve it again to retry.</Text> : null}
         {e.state !== 'sent' && e.state !== 'dismissed' ? (
           <Stack space="space.100">
-            <TextArea
-              aria-label={`Draft reply for ${e.issueKey}`}
-              value={draft}
-              isReadOnly={!editable}
-              minimumRows={4}
-              maxHeight="40vh"
-              placeholder="Write the correction the customer will receive."
-              onChange={(ev) => setDraft(ev.currentTarget.value)}
-            />
+            {editing ? (
+              <TextArea
+                aria-label={`Draft reply for ${e.issueKey}`}
+                autoFocus
+                value={text}
+                minimumRows={8}
+                maxHeight="60vh"
+                placeholder="Write the correction the customer will receive."
+                onChange={(ev) => setText(ev.currentTarget.value)}
+              />
+            ) : draft ? (
+              <p className="rt-draft" aria-label={`Draft reply for ${e.issueKey}`} role="note">
+                {draft}
+              </p>
+            ) : null}
             {e.draftSource && !changed ? (
               <Text size="small" color="color.text.subtlest">
                 {e.draftSource === 'human' ? 'Edited by an agent.' : e.draftSource === 'llm' ? 'Drafted with Atlassian AI and checked against the article.' : 'Drafted from the article.'}
@@ -115,7 +126,7 @@ export function ExposureCard({ exposure: e, oldValue, selected, onChanged, showI
               </Inline>
             ) : (
               <Inline space="space.100" shouldWrap>
-                {editable ? (
+                {editable && draft.trim() ? (
                   <Button appearance="primary" isLoading={busy === 'approve'} onClick={() => void run<DecisionOutcome>('approve', 'approve', changed ? { id: e.id, draft } : { id: e.id }, (r) => decisionMessage(r, MSG.approved))}>
                     Approve
                   </Button>
@@ -130,6 +141,17 @@ export function ExposureCard({ exposure: e, oldValue, selected, onChanged, showI
                     Save draft
                   </Button>
                 ) : null}
+                {editable && !editing ? (
+                  <Button
+                    onClick={() => {
+                      setText(e.draft ?? '');
+                      setEditing(true);
+                    }}
+                  >
+                    {e.draft ? 'Edit' : 'Write a correction'}
+                  </Button>
+                ) : null}
+                {editing ? <Button appearance="subtle" onClick={() => setEditing(false)}>Cancel</Button> : null}
                 <Button appearance="subtle" onClick={() => setDismissing(true)}>Dismiss</Button>
               </Inline>
             )}

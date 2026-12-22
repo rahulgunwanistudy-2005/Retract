@@ -23,9 +23,12 @@ export interface DraftFacts {
 
 export function deterministicDraft(f: DraftFacts): string {
   const hello = f.customerName ? `Hello ${f.customerName},` : 'Hello,';
+  // A whole sentence reads well however the value was written; a table cell or label does not.
+  const isSentence = f.newSentence !== null && /\s\S+\s\S+.*[.!?]$/.test(f.newSentence.trim());
+  const now = f.newSentence && (isSentence || !f.newText) ? `The corrected article now says: "${f.newSentence}"` : `The correct information is "${f.newText}".`;
   const what =
     f.oldText && f.newText
-      ? `In an earlier reply we quoted ${f.oldText} for the ${f.subject || f.attribute}, based on our ${f.pageTitle} article. That article was wrong and has now been corrected: the correct ${f.attribute.toLowerCase()} is ${f.newText}.`
+      ? `In an earlier reply we relied on our ${f.pageTitle} article, which said "${f.oldText}" about ${f.subject || f.attribute.toLowerCase()}. That was wrong. ${now}`
       : f.newSentence
         ? `In an earlier reply we relied on our ${f.pageTitle} article, which said: "${f.oldSentence}" That was wrong. The corrected article now says: "${f.newSentence}"`
         : `In an earlier reply we relied on our ${f.pageTitle} article, which said: "${f.oldSentence}" That statement was wrong and has been removed.`;
