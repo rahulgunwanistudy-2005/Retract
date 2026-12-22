@@ -21,6 +21,8 @@ and those customers still believe the old answer. Retract closes that gap:
    reviews, edits if needed, approves and sends. It posts as that agent, once, and audits every
    step. Nothing reaches a customer without a person's approval.
 
+![Retract on a live site: the article is corrected, 21 requests are found, one correction is approved and sent, and Rovo checks the next reply](docs/media/retract-live.gif)
+
 ![The Wrong Window ribbon: article versions, the time the article was wrong, and a tick for each of the 21 requests that got the old answer](docs/images/wrong-window.png)
 
 ![The Confluence byline popup asking whether a changed fact was wrong or the policy changed](docs/images/was-it-wrong.png)
