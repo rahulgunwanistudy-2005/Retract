@@ -149,3 +149,11 @@ reads `/rest/api/3/issue/{key}/comment`, which carries the type for the same com
 scope the app already holds, and the simulated site returns exactly what the real one does. An
 author whose type is still unknown is skipped: missing a reply is better than calling a customer's
 own words something we told them.
+
+## D24 (22 Dec 2026): Rovo actions take the caller from `context.principal`
+The first live question to the agent failed. Resolvers receive `accountId` at the top level of the
+context; plain functions, which is what actions are, receive `context.principal.accountId`. The
+action wrapper read the resolver's field, found nobody and refused, for all five actions and so for
+the MCP tools. It refused rather than running without a user, which is the behaviour we want, but
+it logged nothing. The lookup now follows the documented shape and has a test, and action failures
+are logged by class.

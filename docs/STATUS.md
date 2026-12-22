@@ -2,13 +2,24 @@
 
 ## 22 Dec 2026
 
-- Global page and settings opened on the live site. Fixed there: collapsed spacing (D22), a repeated
-  page title, and no way to reach settings from the empty page.
-- First live seeder run created the six articles, then failed on the sample project (D21). The
-  seeder now makes its own project and customers; its second live run is waiting for the API token.
-- Tests: engine 220, backend 44, UI 4. Development is at 2.3.0.
+**The whole flow has run on the live site** (development 2.10.0): seed, index, ingest from a page event,
+classify, wrong window, scan, AI draft, approve, send, request panel, Rovo agent, audit export.
+- Seeded Refunds correction: 10 exact, 11 likely, 4 possible from 35 candidates. These are the
+  tiers the offline eval predicts for the same scenario.
+- One correction approved and sent as the signed-in agent; the new comment was re-indexed within
+  seconds. The rest are left as drafts.
+- "The policy changed" on Support hours records the decision and starts nothing.
+- Retract Desk answers "was this customer told anything outdated" for the open request, and flags
+  "30 days" in a draft reply with the current value and the article.
+- Found and fixed on the live site: collapsed spacing (D22); a sample project the seeder could not
+  use (D21); nothing indexed because the service desk API omits account types (D23); every Rovo
+  action refused because the caller was read from the wrong field (D24); a byline that ignored
+  pages edited before setup; a time range whose second value was named after its time zone.
+- Not verified live: `rovo:mcp` from an external client (needs an admin toggle), the benchmark on
+  Forge SQL, and the last six Plan limits replies, which a dropped connection left unposted.
+- Tests: engine 221, backend 47, UI 4.
 
-**Next:** seed, index, run the correction flow live, Rovo and MCP checks, production deploy.
+**Next:** production deploy, installation link, video, Devpost.
 
 ## 21 Dec 2026
 

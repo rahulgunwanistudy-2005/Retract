@@ -42,9 +42,11 @@ All figures come from scripts in this repository.
   (11 of 11), Likely precision is 100% with recall 14 of 15, and there are no false alarms. The
   scenario was written and labelled by the developer, so treat it as a regression gate, not an
   independent benchmark (D7 in [docs/DECISIONS.md](docs/DECISIONS.md)).
+- **Live site** (22 December 2026): the same scenario posted to a real Atlassian site gave 10 exact,
+  11 likely and 4 possible matches, the tiers the offline eval predicts.
 - **Scale** (`npm run bench`): timings at 20,000 agent replies against TiDB are in
   [docs/BENCH.md](docs/BENCH.md).
-- **Tests**: 220 engine tests, plus repository, platform and end-to-end service tests against TiDB
+- **Tests**: 221 engine tests, plus repository, platform and end-to-end service tests against TiDB
   and a simulated Atlassian site. The end-to-end suite checks that the database path produces
   exactly the tiers the offline eval produces.
 

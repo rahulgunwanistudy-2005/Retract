@@ -105,8 +105,9 @@ that customer.
 
 With Rovo on your site:
 
-- Chat with **Retract Desk**: "Is it true that refunds are available for 30 days?" It answers from
-  corrected facts you can see, with the article link.
+- Open an affected request, choose **Ask Rovo**, switch to **Retract Desk** and ask "Was the customer
+  on this request told anything outdated?" It names the article, the old and new value, and the state
+  of the correction.
 - The **retract-guard** skill checks a draft reply before it is sent: paste a reply that says 30
   days and it flags it.
 - External agents: an admin enables the app's MCP server under Atlassian Administration, Apps,

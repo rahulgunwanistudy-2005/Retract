@@ -23,7 +23,7 @@ Forge LLM API, and the UI is a single Custom UI bundle.
 
 | Layer | Path | Depends on | Notes |
 |---|---|---|---|
-| Engine | `packages/engine` | nothing | Pure TypeScript. Normalises ADF and storage format, diffs versions, extracts claims and values, blames a claim to the version that introduced it, indexes comments, scores and tiers exposures, drafts and lints corrections. 220 tests, property tests for value keys. Works without any model. |
+| Engine | `packages/engine` | nothing | Pure TypeScript. Normalises ADF and storage format, diffs versions, extracts claims and values, blames a claim to the version that introduced it, indexes comments, scores and tiers exposures, drafts and lints corrections. 221 tests, property tests for value keys. Works without any model. |
 | Repositories | `src/db` | engine types | SQL for each table. One statement per call, no foreign keys, no AUTO_INCREMENT, an index for every query path. Tested against TiDB (`test/repositories.test.ts`). |
 | Platform | `src/platform` | nothing Forge-specific except the adapters | REST clients for Confluence v2, JSM and Jira with retry and backoff, model discovery, settings schema, key-value and realtime interfaces. Forge adapters (`forge-*.ts`) are the only files that import `@forge/*`. |
 | Services | `src/services` | engine, repositories, platform | Ingest, scan, index, backfill, approve and send, reconcile, check-claim, permissions, and the API the resolvers and actions call. Everything takes a `Deps` object, so tests run the same code against TiDB and a fake site (`test/services.test.ts`). |
