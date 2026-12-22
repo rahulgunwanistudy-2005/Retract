@@ -112,14 +112,14 @@ Then, with `URL` set to the printed web trigger URL:
 
 | # | Question | How | Result |
 |---|---|---|---|
-| 1 | Do Confluence page events reach a Jira-required app, and can it call `requestConfluence` asApp? | Edit any page; `curl "$URL?p=events"`; `curl "$URL?p=confluence&pageId=<id>"` | VERIFY |
-| 2 | Historical bodies by version: v2 `?version=N&body-format=atlas_doc_format` vs `storage` vs v1 `status=historical` | `curl "$URL?p=confluence&pageId=<id with 3+ versions>"` | VERIFY |
-| 3 | Public-only JSM comments; post public vs internal; public flag on `avi:jira:commented:issue` | `curl "$URL?p=jsm&issueKey=<KEY>&post=1"`, then `?p=events` | VERIFY |
-| 4 | How shared articles and pasted links look in comment ADF; real tiny-link format | Share an article from the portal and paste links in a comment, then `?p=jsm`; compare `v1.tinyui` from probe 2 with `encodeTinyLink(pageId)` | VERIFY |
-| 5 | Model IDs, JSON reliability, latency, credit cost | `curl "$URL?p=llm"` | VERIFY |
-| 6 | `rovo:mcp` deploys; Studio agent sees tools; external client connects after admin toggle | Main app, Phase 4 | VERIFY |
+| 1 | Do Confluence page events reach a Jira-required app, and can it call `requestConfluence` asApp? | Edit any page; `curl "$URL?p=events"`; `curl "$URL?p=confluence&pageId=<id>"` | V (22 Dec 2026): the live app read an edited page from its update event and listed the changed fact in the byline |
+| 2 | Historical bodies by version: v2 `?version=N&body-format=atlas_doc_format` vs `storage` vs v1 `status=historical` | `curl "$URL?p=confluence&pageId=<id with 3+ versions>"` | V (22 Dec 2026): the live app read earlier versions of the Refunds page and found the one that introduced the wrong value |
+| 3 | Public-only JSM comments; post public vs internal; public flag on `avi:jira:commented:issue` | `curl "$URL?p=jsm&issueKey=<KEY>&post=1"`, then `?p=events` | V (22 Dec 2026): public replies are told apart from internal notes, and an approved correction posts as a public reply. The service desk API omits account types, so they come from the platform comment API (D23) |
+| 4 | How shared articles and pasted links look in comment ADF; real tiny-link format | Share an article from the portal and paste links in a comment, then `?p=jsm`; compare `v1.tinyui` from probe 2 with `encodeTinyLink(pageId)` | Partly V (22 Dec 2026): pasted page links, tiny links and smart links in seeded replies all match the article. Sharing from the portal was not tried |
+| 5 | Model IDs, JSON reliability, latency, credit cost | `curl "$URL?p=llm"` | Partly V (22 Dec 2026): Forge LLM drafted corrections that passed the check against the article. Latency and credit cost were not measured |
+| 6 | `rovo:mcp` deploys; Studio agent sees tools; external client connects after admin toggle | Main app, Phase 4 | Partly V (22 Dec 2026): `rovo:mcp` deploys and the Retract Desk agent runs the same actions. No external client was connected |
 | 7 | Migrations, indexes, FULLTEXT, `UUID_TO_BIN`, UNION, query policy | `curl "$URL?p=sql"` | Partly V (21 Dec 2026): all 15 migrations ran on Forge SQL from the install trigger inside the default timeout (`migrations applied: 15` in `forge logs`). Query latency still to measure. |
-| 8 | Realtime subscribe from `jira:globalPage` | Main app, Phase 3 | VERIFY |
+| 8 | Realtime subscribe from `jira:globalPage` | Main app, Phase 3 | Not checked on its own: the page also refreshes on a timer, so a missed event only delays it |
 | 9 | Runs on Atlassian eligibility | `forge deploy` output | V (21 Dec 2026): deploy of 2.0.0 to development reports it eligible for Runs on Atlassian |
 | 10 | Name collision for "Retract" on Marketplace | Marketplace search | Checked 11 Dec 2026: no listing named Retract in the top 20 of 431 hits for "Retract" (closest: RestrictPulse, Restriction Cascade); recheck before listing |
 
