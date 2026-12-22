@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { accountIdOf, issueKeyOf } from '../src/util/invocation';
 import { ApiError, Http, path, query, retryDelay, routeTemplate, type HttpRequest, type Principal, type Product, type RetryOptions } from '../src/platform/http';
 import { ConfluenceClient } from '../src/platform/confluence';
 import { JiraClient } from '../src/platform/jira';
@@ -255,5 +256,20 @@ describe('settings', () => {
     await kv.set('settings:v1', { retentionDays: 1 });
     expect(await loadSettings(kv)).toEqual(DEFAULT_SETTINGS);
     expect(valueOptions(DEFAULT_SETTINGS)).toMatchObject({ dollarCurrency: 'USD', dateOrder: 'MDY' });
+  });
+});
+
+describe('function invocation arguments', () => {
+  it('reads the caller from the principal, never from the payload', () => {
+    expect(accountIdOf({ principal: { accountId: 'u1' } })).toBe('u1');
+    expect(accountIdOf({ accountId: 'u1' } as never)).toBeUndefined();
+    expect(accountIdOf(undefined)).toBeUndefined();
+  });
+
+  it('uses the open request only when the model named no valid key', () => {
+    const context = { jira: { issueKey: 'HELP-2' } };
+    expect(issueKeyOf({ issueKey: ' HELP-1 ', context })).toBe('HELP-1');
+    expect(issueKeyOf({ issueKey: 'this request', context })).toBe('HELP-2');
+    expect(issueKeyOf({ context: { jira: { issueKey: 1 } } })).toBeUndefined();
   });
 });
