@@ -24,7 +24,9 @@ classify, wrong window, scan, AI draft, approve, send, request panel, Rovo agent
   10 exact, 11 likely and 4 possible matches, one correction approved and sent, the request panel
   showing it as sent, and Retract Desk flagging "30 days" in a draft reply.
 
-**Next:** installation link, video, Devpost.
+- The installation link is on (sharing with anyone) and offers Jira and Confluence.
+
+**Next:** report stored account ids to Atlassian weekly (see [PRIVACY.md](PRIVACY.md)).
 
 ## 21 Dec 2026
 
