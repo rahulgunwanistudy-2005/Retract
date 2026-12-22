@@ -204,7 +204,7 @@ export function subjectFor(sentence: string, value: ValueToken | null, block: Bl
   const toks = tokenize(sentence);
   let phrase: string[] = [];
   if (value) {
-    const before = toks.filter((t) => t.end <= value.start).reverse();
+    const before = withoutRangeStart(toks.filter((t) => t.end <= value.start)).reverse();
     const after = toks.filter((t) => t.start >= value.end);
     phrase = nearestRun(before).reverse();
     if (phrase.length === 0) phrase = nearestRun(after);
@@ -221,6 +221,18 @@ export function subjectFor(sentence: string, value: ValueToken | null, block: Bl
   if (weights.size === 0) add(sentence, 0.5);
   return { subject: phrase.join(' ').toLowerCase(), attribute: null, terms: toTerms(weights) };
 }
+
+/** For the end of a range ("9am-5pm"), look past its start, so both ends share one subject. */
+function withoutRangeStart(before: ReturnType<typeof tokenize>): ReturnType<typeof tokenize> {
+  const joiner = before[before.length - 1];
+  if (!joiner || !/^(-|\u2013|\u2014|to|until|through)$/.test(joiner.lower)) return before;
+  let i = before.length - 2;
+  if (i >= 0 && /^(am|pm)$/.test(before[i]!.lower)) i--;
+  return i >= 0 && /^[$\u20ac\u00a3]?\d/.test(before[i]!.text) ? before.slice(0, i) : before;
+}
+
+/** Time zones follow a time but never say what the time is about. */
+const ZONES = new Set(['et', 'est', 'edt', 'ct', 'cst', 'cdt', 'mt', 'mst', 'mdt', 'pt', 'pst', 'pdt', 'utc', 'gmt', 'bst', 'cet', 'cest', 'ist', 'aest', 'aedt', 'jst']);
 
 /** Predicate words that sit between a subject and its value ("SSO is available on Standard"). */
 const GLUE = new Set([
@@ -239,7 +251,7 @@ function nearestRun(toks: ReturnType<typeof tokenize>): string[] {
   let skipped = 0;
   for (const t of toks) {
     const word = t.kind === 'word' && t.lower.length > 1;
-    const content = word && !STOPWORDS.has(t.lower) && !NEGATIONS.has(t.lower) && !GLUE.has(t.lower);
+    const content = word && !STOPWORDS.has(t.lower) && !NEGATIONS.has(t.lower) && !GLUE.has(t.lower) && !ZONES.has(t.lower);
     if (content) {
       run.push(t.text);
       if (run.length >= 4) break;

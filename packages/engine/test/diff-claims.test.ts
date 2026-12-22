@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { diffBlocks, pairInOrder, tokenDiff } from '../src/diff.js';
 import { extractClaims, negationCount, subjectFor } from '../src/claims.js';
+import { extractValues } from '../src/values.js';
 import { blocks } from './helpers/doc.js';
 
 const REFUND_V1 = 'Customers can request a full refund within 14 days of purchase. Refunds go to the original card.';
@@ -168,6 +169,14 @@ describe('extractClaims', () => {
 describe('helpers', () => {
   it('counts negations', () => {
     expect(negationCount("You can't and won't, not ever.")).toBe(3);
+  });
+
+  it('gives both ends of a range the same subject, never the time zone', () => {
+    const [b] = blocks('x');
+    for (const text of ['Our support team answers requests 9am-5pm ET, Monday to Friday.', 'Our support team answers requests from 9am to 5pm ET.']) {
+      const subjects = extractValues(text).filter((v) => v.kind === 'time').map((v) => subjectFor(text, v, b!).subject);
+      expect(new Set(subjects)).toEqual(new Set(['support team answers requests']));
+    }
   });
 
   it('falls back to the right-hand run and then the whole sentence', () => {

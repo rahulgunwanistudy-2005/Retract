@@ -41,7 +41,7 @@ function Claim({ c, canEdit, onDone }: { c: PageClaim; canEdit: boolean; onDone:
   return (
     <div className="rt-claim">
       <Stack space="space.100">
-        <Text weight="semibold">{c.subject}</Text>
+        <Text weight="semibold">{c.subject.charAt(0).toUpperCase() + c.subject.slice(1)}</Text>
         <p className="rt-diff" style={{ margin: 0 }}>
           <del>{c.oldValue ?? c.oldSentence}</del> <ins>{c.newValue ?? c.newSentence ?? 'removed'}</ins>
         </p>

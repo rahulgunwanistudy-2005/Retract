@@ -26,6 +26,8 @@ async function openSettings(): Promise<void> {
   if (to) await router.navigate(to);
 }
 
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
 function ListItem({ r, current, onPick }: { r: RetractionSummary; current: boolean; onPick: () => void }) {
   const open = r.counts.exact + r.counts.probable - r.counts.sent;
   return (
@@ -33,7 +35,7 @@ function ListItem({ r, current, onPick }: { r: RetractionSummary; current: boole
       <Stack space="space.050">
         <Text weight="semibold">{r.page.title}</Text>
         <Text size="small">
-          {r.subject}: <span className="rt-struck">{r.oldValue}</span> {r.newValue}
+          {capital(r.subject)}: <span className="rt-struck">{r.oldValue}</span> {r.newValue}
         </Text>
         <Inline space="space.100" alignBlock="center">
           {r.state === 'scanning' ? <Lozenge appearance="inprogress">Finding requests</Lozenge> : open > 0 ? <Lozenge appearance="removed">{plural(open, 'to correct', 'to correct')}</Lozenge> : <Lozenge appearance="success">Done</Lozenge>}
@@ -121,7 +123,7 @@ function Detail({ id }: { id: string }) {
       <Stack space="space.100">
         <Inline space="space.100" alignBlock="center" shouldWrap>
           <Heading size="small" as="h2">
-            {r.subject}
+            {capital(r.subject)}
           </Heading>
           <Text color="color.text.subtle">in</Text>
           {r.page.url && d.pageVisible ? (

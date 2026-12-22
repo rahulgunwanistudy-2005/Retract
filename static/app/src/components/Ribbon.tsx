@@ -28,7 +28,7 @@ export interface RibbonProps {
 export function Ribbon({ wrongSinceAt, wrongSinceVersion, correctedAt, versions, exposures, selectedId, onSelect }: RibbonProps) {
   const from = Date.parse(wrongSinceAt);
   const to = Date.parse(correctedAt);
-  const span = Math.max(to - from, 3_600_000);
+  const span = Math.max(to - from, 60_000);
   const before = versions.filter((v) => v.number < wrongSinceVersion).sort((a, b) => b.number - a.number)[0];
   // Give the wrong window most of the width; an earlier version further back sits at the left edge.
   const start = from - Math.min(before ? from - Date.parse(before.createdAt) : span * 0.15, span * 0.35) - span * 0.04;
