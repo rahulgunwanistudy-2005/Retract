@@ -23,7 +23,7 @@ const SEND_BATCH = 10;
 async function openSettings(): Promise<void> {
   const { localId, environmentId } = await view.getContext();
   const appId = /extension\/([0-9a-f-]{36})\//.exec(localId)?.[1];
-  if (appId) await router.open(`/jira/settings/apps/configure/${appId}/${environmentId}`);
+  if (appId) await router.navigate(`/jira/settings/apps/configure/${appId}/${environmentId}`);
 }
 
 function ListItem({ r, current, onPick }: { r: RetractionSummary; current: boolean; onPick: () => void }) {

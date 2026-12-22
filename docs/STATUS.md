@@ -1,5 +1,15 @@
 # Status
 
+## 22 Dec 2026
+
+- Global page and settings opened on the live site. Fixed there: collapsed spacing (D22), a repeated
+  page title, and no way to reach settings from the empty page.
+- First live seeder run created the six articles, then failed on the sample project (D21). The
+  seeder now makes its own project and customers; its second live run is waiting for the API token.
+- Tests: engine 220, backend 44, UI 4. Development is at 2.3.0.
+
+**Next:** seed, index, run the correction flow live, Rovo and MCP checks, production deploy.
+
 ## 21 Dec 2026
 
 **Deployed.** Logged in, demo site provisioned (`one-atlas-m8w1v.atlassian.net`), app registered,

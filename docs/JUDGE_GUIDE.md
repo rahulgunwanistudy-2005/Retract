@@ -1,15 +1,32 @@
 # Judge guide
 
-About 15 minutes from install to sending a correction. Status: written against the code and the
-simulated site in `test/seed.test.ts`; it gets its first live run once the app is deployed to a dev
-site (see STATUS.md).
+Two ways to try it. The **quick path** takes about 5 minutes, needs no terminal, and uses your own
+article and request. The **full scenario** takes about 15 minutes and loads six articles and about
+50 requests, which is where the timeline and the match tiers show their worth.
+
+## Quick path: your own data, no terminal
+
+1. Install the app for Jira and Confluence (step 1 below).
+2. In Jira, open **Apps > Retract** and select **Open settings**. Choose one Confluence space and
+   one service project, then **Save settings**.
+3. In that space, publish a page called **Refunds** with the sentence: *Customers can request a
+   full refund within 30 days of purchase.*
+4. On any request in that project, reply to the customer: *You can get a full refund within 30 days
+   of purchase.*
+5. Edit the page: change 30 to 14 and publish. Open the **Retract** byline item and select **It was
+   wrong**.
+6. Back in **Apps > Retract**, the request is listed with the words that were used and a drafted
+   correction. Edit it, **Approve**, then **Send approved**.
+
+Any fact works: a price, a limit, a date, a plan name. Nothing in the app knows about refunds.
 
 ## What you need
 
 - An Atlassian Cloud site with Jira Service Management and Confluence, where you are a Jira admin,
   a service desk agent and can create pages in one Confluence space. Rovo is needed only for the
   agent and MCP steps.
-- Node 24 and this repository, to load the demo data with your own API token.
+- For the full scenario only: Node 24 and this repository, to load the demo data with your own API
+  token.
 
 ## 1. Install
 
@@ -20,36 +37,36 @@ approve), and read access to Confluence pages and spaces.
 
 ## 2. Load the demo data
 
-The seeder creates six knowledge base articles and about 50 support requests on your site, in the
-same order as the offline evaluation, using your account through the public REST APIs.
+The seeder uses your account and the public REST APIs. It creates a **Help Center** space (HELPKB),
+a **Customer Support** service project (HELP) and ten demo customers at example.com, then posts six
+articles and about 50 requests in order. It does not touch existing spaces or projects.
 
 ```bash
 npm install
 ```
 
 ```bash
-export ATLASSIAN_SITE=https://<your-site>.atlassian.net
-export ATLASSIAN_EMAIL=<your login email>
-export ATLASSIAN_API_TOKEN=<an API token from id.atlassian.com, Security, API tokens>
-export SEED_SPACE_KEY=<an existing space key>
-export SEED_SERVICE_DESK_ID=<service desk id>
-export SEED_REQUEST_TYPE_ID=<a request type with Summary and Description>
-export SEED_CUSTOMER_EMAIL='<you>+retract-{n}@<your domain>'
+export ATLASSIAN_SITE=https://<your-site>.atlassian.net ATLASSIAN_EMAIL=<your login email>
 ```
 
 ```bash
 npm run seed
 ```
 
-Requests are raised on behalf of the customer addresses so their words stay theirs; your account
-posts the agent replies. The run takes a few minutes and resumes if interrupted.
+It asks for an API token with hidden input. Create one at id.atlassian.com under Security, API
+tokens, with the plain **Create API token** button (a token with scopes does not work here).
+
+Requests are raised on behalf of the demo customers so their words stay theirs; your account posts
+the agent replies. If the run is interrupted, start it again and it resumes. To use a space or
+service project you already have, see the comment at the top of `scripts/seed-site.ts`.
 
 During seeding the Refunds article changes from "14 days" to "30 days". That is the mistake: from
 here on, agents quote 30 days to customers.
 
 ## 3. Point Retract at the data
 
-In Jira, open Retract's settings (the **Configure** link for Retract in Jira's app management).
+In Jira, open **Apps > Retract** and select **Open settings**. Later, the same page is under Jira's
+app management, as **Configure** for Retract.
 
 1. Under **Knowledge base spaces**, choose the space you seeded.
 2. Under **Service projects**, choose the service project you seeded.
@@ -112,5 +129,6 @@ With Rovo on your site:
 |---|---|
 | Byline says the space is not watched | Step 3, then edit the article again |
 | No matches after "It was wrong" | **Index past replies** finished (settings status line), then **Search again** |
-| Seeder stops with 400 on a request | The request type needs Summary and Description, and the customer addresses must be allowed to raise requests |
+| Seeder stops with 400 on a project or space | The key HELP or HELPKB is already in use; point the seeder at your own space and desk instead |
+| Seeder stops with 400 on a request | Only with your own desk: the request type must need nothing beyond Summary and Description |
 | Seeder stops with 400 on a page | A page with the same title exists in the space; rename it or use another space |

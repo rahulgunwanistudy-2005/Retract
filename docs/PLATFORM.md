@@ -63,7 +63,11 @@ on the dev site. **VERIFY** = still open; the probe that settles it is named.
 |---|---|---|---|
 | `POST /wiki/api/v2/pages` | Body `spaceId`, `status`, `title`, `parentId`, `body` (`representation`, `value`), `subtype`; response has `id`, `version`, `_links`. Scope `write:page:confluence`. | V (19 Nov) | developer.atlassian.com/cloud/confluence/rest/v2/api-group-page/ |
 | `PUT /wiki/api/v2/pages/{id}` | Body `id`, `status`, `title`, `spaceId`, `parentId`, `ownerId`, `body`, `version` (`number`, `message`). | V (19 Nov) | same |
-| `POST /rest/servicedeskapi/request` | Body `serviceDeskId`, `requestTypeId`, `requestFieldValues`, `raiseOnBehalfOf` (account id or email), `requestParticipants`, `channel`, `form`, `isAdfRequest`; 201 with `issueId`, `issueKey`. Scope `write:servicedesk-request`. | V (19 Nov) | developer.atlassian.com/cloud/jira/service-desk/rest/api-group-request/ |
+| `POST /rest/servicedeskapi/request` | Body `serviceDeskId`, `requestTypeId`, `requestFieldValues`, `raiseOnBehalfOf` (account id), `requestParticipants`, `channel`, `form`, `isAdfRequest`; 201 with `issueId`, `issueKey`. Scope `write:servicedesk-request`. | V (19 Nov) | developer.atlassian.com/cloud/jira/service-desk/rest/api-group-request/ |
+| `POST /wiki/rest/api/space` | Body `key`, `name`; needs the Create Space global permission. The v2 `POST /spaces` is limited to sites with role-based access. | V (docs, 22 Dec) | dac-static.atlassian.com/cloud/confluence/swagger.v3.json |
+| `POST /rest/api/3/project` | Body `key`, `name`, `leadAccountId`, `projectTypeKey: service_desk`, `projectTemplateKey: com.atlassian.servicedesk:simplified-external-service-desk`, `assigneeType`. | V (docs, 22 Dec) | dac-static.atlassian.com/cloud/jira/platform/swagger-v3.v3.json |
+| `POST /rest/servicedeskapi/customer` | Body `displayName`, `email`; 201 with `accountId`. Needs Jira admin. | V (docs, 22 Dec) | developer.atlassian.com/cloud/jira/service-desk/rest/api-group-customer/ |
+| `POST /rest/servicedeskapi/servicedesk/{id}/customer` | Body `accountIds`; adds customers to the desk, 204. | V (docs, 22 Dec) | dac-static.atlassian.com/cloud/jira/service-desk/swagger.v3.json |
 
 ## Custom UI bridge (`@forge/bridge` 7.3.0, read from the package types 19 Nov 2026)
 
@@ -73,6 +77,7 @@ on the dev site. **VERIFY** = still open; the probe that settles it is named.
 | `view.getContext()` | `moduleKey` routes the single bundle to a surface; `extension` carries `issue` or `content`. | V (types) |
 | `view.theme.enable()` | Asks the host to apply the user's light or dark theme; tokens then resolve. Ribbon colours also carry fallbacks. | V (types) |
 | `router.open({ target: 'issue', issueKey })` or a URL | Opening requests and articles from the global page. | V (types) |
+| `router.navigate(url)` | Same tab; used for the settings link. `router.open` with a URL opens a new window (seen live 22 Dec). | V (live, `open`) |
 | `realtime.subscribeGlobal(channel, cb)` | Live progress while a scan runs; the global page also polls every 4 s, so this is an enhancement. | V (types), probe 8 |
 
 ### Decisions taken from these facts

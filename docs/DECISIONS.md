@@ -125,3 +125,18 @@ Docker VM with unrelated containers, so BENCH.md records a `SELECT 1` round trip
 to show how loaded the machine was. Local numbers prove the query plans are sound; they do not
 predict Forge SQL, which is remote and has per-query limits. The benchmark gets rerun against Forge
 SQL (probe 7) once the app is deployed, and the submission quotes whichever number is worse.
+
+## D21 (22 Dec 2026): The seeder makes its own space, project and customers
+The first live run failed on the demo site's sample project: it has the `customer_service` type, and
+creating a request there returns 400, "Customer request type field is not attached to screen".
+Asking people to find a desk id and a suitable request type id is also the hardest step in the judge
+guide. The seeder now creates a space and a customer support project from Atlassian's own template,
+picks a request type that needs only Summary and Description, and adds ten invented customers at
+example.com, which receives no mail. `raiseOnBehalfOf` takes the account id those calls return.
+Existing spaces and desks can still be named.
+
+## D22 (22 Dec 2026): Inline styles are allowed in Custom UI
+Atlaskit primitives write their spacing styles at run time. Forge's default content policy blocks
+that, so the deployed pages rendered with no gaps although the local build looked right. The
+manifest now allows `unsafe-inline` for styles only; scripts keep the default policy, and the app
+stays eligible for Runs on Atlassian.
