@@ -24,6 +24,9 @@ import { ARTICLES, COMMENTS, CUSTOMERS, NAMES, renderComment, type AdfLike, type
 import { path, type Http } from '../src/platform/http';
 
 export interface SeedConfig {
+  /** The space and project to create, when the defaults below are already taken on the site. */
+  newSpace?: { key: string; name: string };
+  newProject?: { key: string; name: string };
   /** e.g. https://example.atlassian.net */
   site: string;
   /** An existing space. Omitted: a new "Help Center" space is created. */
@@ -104,19 +107,19 @@ interface RequestTypeDto {
 }
 
 /** Create a customer support project and find a request type that needs only Summary and Description. */
-async function createDesk(http: Http, hooks: SeedHooks): Promise<NonNullable<SeedState['desk']>> {
+async function createDesk(http: Http, named: { key: string; name: string }, hooks: SeedHooks): Promise<NonNullable<SeedState['desk']>> {
   const me = await http.json<{ accountId: string }>('jira', 'user', '/rest/api/3/myself');
   const project = await http.json<{ id: string | number; key: string }>('jira', 'user', '/rest/api/3/project', {
     method: 'POST',
     body: {
-      ...NEW_PROJECT,
+      ...named,
       leadAccountId: me.accountId,
       projectTypeKey: 'service_desk',
       projectTemplateKey: 'com.atlassian.servicedesk:simplified-external-service-desk',
       assigneeType: 'UNASSIGNED',
     },
   });
-  hooks.log(`created project ${NEW_PROJECT.name} (${project.key})`);
+  hooks.log(`created project ${named.name} (${project.key})`);
   return findDesk(http, String(project.id), project.key, hooks);
 }
 
@@ -148,9 +151,10 @@ export async function seedSite(http: Http, cfg: SeedConfig, state: SeedState, ho
   const save = async () => hooks.save(s);
 
   if (!s.spaceId && !cfg.spaceKey) {
-    const made = await http.json<{ id: string | number }>('confluence', 'user', '/wiki/rest/api/space', { method: 'POST', body: NEW_SPACE });
+    const space = cfg.newSpace ?? NEW_SPACE;
+    const made = await http.json<{ id: string | number }>('confluence', 'user', '/wiki/rest/api/space', { method: 'POST', body: space });
     s.spaceId = String(made.id);
-    hooks.log(`created space ${NEW_SPACE.name} (${NEW_SPACE.key})`);
+    hooks.log(`created space ${space.name} (${space.key})`);
     await save();
   }
   if (!s.spaceId) {
@@ -169,7 +173,7 @@ export async function seedSite(http: Http, cfg: SeedConfig, state: SeedState, ho
     s.desk =
       cfg.serviceDeskId && cfg.requestTypeId
         ? { id: cfg.serviceDeskId, requestTypeId: cfg.requestTypeId, ...(cfg.portalId ? { portalId: cfg.portalId } : {}) }
-        : await createDesk(http, hooks);
+        : await createDesk(http, cfg.newProject ?? NEW_PROJECT, hooks);
     await save();
   }
   const desk = s.desk;

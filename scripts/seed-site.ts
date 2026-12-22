@@ -14,8 +14,12 @@
  *   export SEED_SERVICE_DESK_ID=1 SEED_REQUEST_TYPE_ID=10 SEED_PORTAL_ID=1
  *   export SEED_CUSTOMER_EMAIL='you+retract-{n}@example.com'   # {n} becomes 1 to 10
  *
- * Progress is saved to seed/.state.json; run again to resume after an interruption. Delete the
- * file to seed a fresh copy (rename or remove the old pages first, titles must be unique).
+ * If the keys HELPKB or HELP are taken, or you want a second copy, choose others:
+ *
+ *   export SEED_NEW_SPACE='CAREKB:Help Center 2' SEED_NEW_PROJECT='CARE:Customer Care'
+ *   export SEED_CUSTOMER_EMAIL='care-{n}@example.com' SEED_STATE=.state-care.json
+ *
+ * Progress is saved to seed/.state.json; run again to resume after an interruption.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
@@ -103,7 +107,19 @@ const transport: Transport = async (_product, _as, p, req): Promise<HttpResponse
 
 const optional = (field: string, env: string): Record<string, string> => (process.env[env] ? { [field]: process.env[env]! } : {});
 
-const file = new URL('../seed/.state.json', import.meta.url);
+/** "KEY:Name" */
+const named = (field: string, env: string): Record<string, { key: string; name: string }> => {
+  const v = process.env[env];
+  if (!v) return {};
+  const m = /^([A-Z][A-Z0-9]{1,9}):(.+)$/.exec(v);
+  if (!m) {
+    console.error(`${env} must look like KEY:Name`);
+    process.exit(1);
+  }
+  return { [field]: { key: m[1]!, name: m[2]!.trim() } };
+};
+
+const file = new URL(`../seed/${process.env['SEED_STATE'] ?? '.state.json'}`, import.meta.url);
 const state: SeedState = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as SeedState) : emptyState();
 
 const run = () =>
@@ -111,6 +127,8 @@ const run = () =>
     new Http(transport),
     {
       site,
+      ...named('newSpace', 'SEED_NEW_SPACE'),
+      ...named('newProject', 'SEED_NEW_PROJECT'),
       ...optional('spaceKey', 'SEED_SPACE_KEY'),
       ...optional('serviceDeskId', 'SEED_SERVICE_DESK_ID'),
       ...optional('requestTypeId', 'SEED_REQUEST_TYPE_ID'),

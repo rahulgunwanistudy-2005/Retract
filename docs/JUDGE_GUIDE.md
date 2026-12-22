@@ -130,6 +130,6 @@ With Rovo on your site:
 |---|---|
 | Byline says the space is not watched | Step 3, then edit the article again |
 | No matches after "It was wrong" | **Index past replies** finished (settings status line), then **Search again** |
-| Seeder stops with 400 on a project or space | The key HELP or HELPKB is already in use; point the seeder at your own space and desk instead |
+| Seeder stops with 400 on a project or space | The key HELP or HELPKB is already in use; choose others with `SEED_NEW_SPACE` and `SEED_NEW_PROJECT` (top of `scripts/seed-site.ts`) |
 | Seeder stops with 400 on a request | Only with your own desk: the request type must need nothing beyond Summary and Description |
 | Seeder stops with 400 on a page | A page with the same title exists in the space; rename it or use another space |
