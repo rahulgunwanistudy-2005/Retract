@@ -106,21 +106,35 @@ const optional = (field: string, env: string): Record<string, string> => (proces
 const file = new URL('../seed/.state.json', import.meta.url);
 const state: SeedState = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as SeedState) : emptyState();
 
-await seedSite(
-  new Http(transport),
-  {
-    site,
-    ...optional('spaceKey', 'SEED_SPACE_KEY'),
-    ...optional('serviceDeskId', 'SEED_SERVICE_DESK_ID'),
-    ...optional('requestTypeId', 'SEED_REQUEST_TYPE_ID'),
-    ...optional('portalId', 'SEED_PORTAL_ID'),
-    customerEmail: (n) => emailTemplate.replace('{n}', String(n)),
-  },
-  state,
-  {
-    save: (s) => writeFileSync(file, JSON.stringify(s, null, 2)),
-    log: (line) => console.log(line),
-    pause: () => new Promise((r) => setTimeout(r, 2000)),
-  },
-);
+const run = () =>
+  seedSite(
+    new Http(transport),
+    {
+      site,
+      ...optional('spaceKey', 'SEED_SPACE_KEY'),
+      ...optional('serviceDeskId', 'SEED_SERVICE_DESK_ID'),
+      ...optional('requestTypeId', 'SEED_REQUEST_TYPE_ID'),
+      ...optional('portalId', 'SEED_PORTAL_ID'),
+      customerEmail: (n) => emailTemplate.replace('{n}', String(n)),
+    },
+    state,
+    {
+      save: (s) => writeFileSync(file, JSON.stringify(s, null, 2)),
+      log: (line) => console.log(line),
+      pause: () => new Promise((r) => setTimeout(r, 2000)),
+    },
+  );
+
+// fetch throws a TypeError when the connection drops. Progress is saved, so carry on where it stopped.
+const MAX_DROPS = 10;
+for (let drops = 0; ; ) {
+  try {
+    await run();
+    break;
+  } catch (err) {
+    if (!(err instanceof TypeError) || ++drops > MAX_DROPS) throw err;
+    console.error(`Connection dropped (${drops} of ${MAX_DROPS}). Continuing in 5 seconds.`);
+    await new Promise((r) => setTimeout(r, 5000));
+  }
+}
 console.log('Done. Next: edit the Refunds article and change "30 days" back to "14 days" (docs/JUDGE_GUIDE.md).');
