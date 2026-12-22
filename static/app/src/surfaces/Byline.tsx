@@ -4,8 +4,10 @@ import Button from '@atlaskit/button/new';
 import Lozenge from '@atlaskit/lozenge';
 import Spinner from '@atlaskit/spinner';
 import { Inline, Stack, Text } from '@atlaskit/primitives';
+import { router } from '@forge/bridge';
 import { call } from '../api';
 import { MSG, dateLabel } from '../copy';
+import { homePath } from '../links';
 import { useResolver } from '../hooks';
 import type { PageClaim, PageClaims } from '../types';
 import { Failure, Loading } from '../components/States';
@@ -31,7 +33,6 @@ function Claim({ c, canEdit, onDone }: { c: PageClaim; canEdit: boolean; onDone:
     onDone();
   }
 
-  const hint = c.suggestion === 'correction' ? 'Looks like a fix' : c.suggestion === 'change' ? 'Looks like a policy change' : null;
   return (
     <div className="rt-claim">
       <Stack space="space.100">
@@ -42,7 +43,7 @@ function Claim({ c, canEdit, onDone }: { c: PageClaim; canEdit: boolean; onDone:
         <Text size="small" color="color.text.subtlest">
           Changed in version {c.toVersion}
           {c.wrongSince ? `. First published in version ${c.wrongSince.version} on ${dateLabel(c.wrongSince.at)}` : ''}
-          {hint && c.suggestionReason ? `. ${hint}: ${c.suggestionReason}` : ''}
+          {c.suggestionReason ? `. ${c.suggestionReason}` : ''}
         </Text>
         {c.status === 'pending' ? (
           canEdit ? (
@@ -61,8 +62,13 @@ function Claim({ c, canEdit, onDone }: { c: PageClaim; canEdit: boolean; onDone:
             <Text size="small" color="color.text.subtle">An editor of this page can decide.</Text>
           )
         ) : (
-          <Inline space="space.100">
+          <Inline space="space.100" alignBlock="center">
             <Lozenge appearance={c.status === 'correction' ? 'removed' : 'default'}>{DONE[c.status]}</Lozenge>
+            {c.status === 'correction' ? (
+              <Button appearance="subtle" spacing="compact" onClick={() => void homePath().then((to) => to && router.open(to))}>
+                See affected requests
+              </Button>
+            ) : null}
           </Inline>
         )}
         {notice ? <Notice {...notice} /> : null}

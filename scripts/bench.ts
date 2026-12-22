@@ -136,8 +136,8 @@ async function main(): Promise<void> {
       batch.push(
         toIndexRow(
           { issueId: String(500000 + issueNo), issueKey: `BENCH-${issueNo}`, projectId: '20000' },
-          { id: String(9_000_000 + i), body: topic(), public: rnd() < 0.85, authorId: `agent-${i % 40}`, authorAccountType: 'atlassian', createdAt },
-          `cust-${issueNo}`,
+          { id: String(9_000_000 + i), body: topic(), public: rnd() < 0.85, authorId: `agent-${i % 40}`, createdAt },
+          'agent',
           values,
         ),
       );

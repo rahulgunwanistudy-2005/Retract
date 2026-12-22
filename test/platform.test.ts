@@ -138,7 +138,7 @@ describe('confluence client', () => {
 });
 
 describe('jira client', () => {
-  const comment = (id: string, pub = true) => ({ id, body: `body ${id}`, public: pub, author: { accountId: 'a1', accountType: 'atlassian' }, created: { epochMillis: Date.UTC(2026, 10, 1) } });
+  const comment = (id: string, pub = true) => ({ id, body: `body ${id}`, public: pub, author: { accountId: 'a1' }, created: { epochMillis: Date.UTC(2026, 10, 1) } });
 
   it('pages request comments', async () => {
     const f = fake((c) =>
@@ -149,7 +149,7 @@ describe('jira client', () => {
     const j = new JiraClient(new Http(f.transport, retry), 'app');
     const all = await j.allRequestComments('SUP-1');
     expect(all.map((c) => [c.id, c.public])).toEqual([['1', true], ['2', false], ['3', true]]);
-    expect(all[0]).toMatchObject({ authorId: 'a1', authorAccountType: 'atlassian', createdAt: '2026-11-01T00:00:00.000Z' });
+    expect(all[0]).toMatchObject({ authorId: 'a1', createdAt: '2026-11-01T00:00:00.000Z' });
     expect(f.calls[0]?.path).toBe('/rest/servicedeskapi/request/SUP-1/comment?start=0&limit=100');
     const pub = fake(() => ({ status: 200, body: { values: [] } }));
     const page = await new JiraClient(new Http(pub.transport, retry), 'app').requestComments('SUP-1', { publicOnly: true });

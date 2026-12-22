@@ -1,6 +1,7 @@
 /**
  * Jira and Jira Service Management REST (read 19 Nov 2026):
  *   GET  /rest/servicedeskapi/request/{key}/comment?public=&internal=&start=&limit=   read:servicedesk-request
+ *   GET  /rest/api/3/issue/{key}/comment?startAt=&maxResults=   author.accountType           read:jira-work
  *   POST /rest/servicedeskapi/request/{key}/comment  { body, public }                  write:servicedesk-request
  *   GET  /rest/servicedeskapi/request/{key}                                            read:servicedesk-request
  *   GET  /rest/servicedeskapi/servicedesk?start=&limit=                                read:servicedesk-request
@@ -17,7 +18,6 @@ export interface RequestComment {
   body: string;
   public: boolean;
   authorId: string | null;
-  authorAccountType: string | null;
   createdAt: string;
 }
 
@@ -25,7 +25,7 @@ interface CommentDto {
   id: string;
   body?: string;
   public?: boolean;
-  author?: { accountId?: string; accountType?: string };
+  author?: { accountId?: string };
   created?: { iso8601?: string; epochMillis?: number };
 }
 
@@ -34,7 +34,6 @@ const toComment = (c: CommentDto): RequestComment => ({
   body: c.body ?? '',
   public: Boolean(c.public),
   authorId: c.author?.accountId ?? null,
-  authorAccountType: c.author?.accountType ?? null,
   createdAt: c.created?.epochMillis !== undefined ? new Date(c.created.epochMillis).toISOString() : new Date(c.created?.iso8601 ?? 0).toISOString(),
 });
 
@@ -77,6 +76,22 @@ export class JiraClient {
       if (page.isLast || page.comments.length === 0 || out.length >= max) return out;
       start = page.next;
     }
+  }
+
+  /**
+   * Account id -> 'atlassian' | 'app' | 'customer' for everyone who commented. The service desk API
+   * returns authors without an account type, so this comes from the platform's comment list.
+   */
+  async commentAuthorTypes(issueKey: string, max = 1000): Promise<Map<string, string>> {
+    const types = new Map<string, string>();
+    for (let startAt = 0; startAt < max; ) {
+      const res = await this.http.json<{ comments?: Array<{ author?: { accountId?: string; accountType?: string } }>; total?: number }>('jira', this.as, path`/rest/api/3/issue/${issueKey}/comment` + query({ startAt, maxResults: 100 }));
+      const page = res.comments ?? [];
+      for (const { author } of page) if (author?.accountId && author.accountType) types.set(author.accountId, author.accountType);
+      startAt += page.length;
+      if (page.length === 0 || startAt >= (res.total ?? 0)) break;
+    }
+    return types;
   }
 
   async postRequestComment(issueKey: string, body: string, isPublic: boolean): Promise<RequestComment> {

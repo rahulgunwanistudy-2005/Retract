@@ -164,7 +164,7 @@ export function Settings() {
             Index and audit
           </Heading>
           <Text as="p">
-            Index the last 90 days of replies in the chosen projects so earlier mistakes can be found. New replies are indexed as they are posted.
+            Index earlier replies in the chosen projects, as far back as evidence is kept, so past mistakes can be found. New replies are indexed as they are posted.
           </Text>
           {backfill ? (
             <Text size="small" color="color.text.subtle">

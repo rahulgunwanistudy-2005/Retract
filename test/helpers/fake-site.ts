@@ -222,6 +222,14 @@ export class FakeSite {
       const page = list.slice(start, start + limit);
       return reply(200, { start, limit, size: page.length, isLastPage: start + limit >= list.length, values: page.map(dto) });
     }
+    // Only the platform comment list says what kind of account wrote a comment, as on a real site.
+    if (parts[2] === '3' && parts[3] === 'issue' && parts[5] === 'comment') {
+      const r = this.requests.get(parts[4]!);
+      if (!r) return reply(404, {});
+      const startAt = Number(q.get('startAt') ?? 0);
+      const comments = r.comments.slice(startAt, startAt + Number(q.get('maxResults') ?? 50));
+      return reply(200, { startAt, total: r.comments.length, comments: comments.map((c) => ({ id: c.id, author: { accountId: c.authorId, accountType: c.accountType }, jsdPublic: c.public })) });
+    }
     if (url.pathname === '/rest/api/3/search/jql') {
       const projects = /project in \(([^)]*)\)/.exec(q.get('jql') ?? '')?.[1]?.split(',').map((s) => s.trim().replace(/"/g, '')) ?? [];
       const all = [...this.requests.values()].filter((r) => projects.includes(r.projectKey)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
@@ -246,7 +254,7 @@ export class FakeSite {
 }
 
 function dto(c: FakeComment) {
-  return { id: c.id, body: c.body, public: c.public, author: { accountId: c.authorId, accountType: c.accountType }, created: { iso8601: c.createdAt, epochMillis: Date.parse(c.createdAt) } };
+  return { id: c.id, body: c.body, public: c.public, author: { accountId: c.authorId }, created: { iso8601: c.createdAt, epochMillis: Date.parse(c.createdAt) } };
 }
 
 function reply(status: number, body: unknown, headers: Record<string, string> = {}): HttpResponse {

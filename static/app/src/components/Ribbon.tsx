@@ -5,7 +5,7 @@
  */
 import { token } from '@atlaskit/tokens';
 import { Box, Stack, Text } from '@atlaskit/primitives';
-import { TIER, dateLabel, dateTimeLabel, plural } from '../copy';
+import { TIER, dateLabel, dateTimeLabel, duration, plural } from '../copy';
 import type { ExposureView, Tier, VersionMark } from '../types';
 
 const TICK_HEIGHT: Record<Tier, number> = { exact: 40, probable: 28, possible: 16 };
@@ -35,7 +35,8 @@ export function Ribbon({ wrongSinceAt, wrongSinceVersion, correctedAt, versions,
   const pos = (t: number) => `${Math.min(100, Math.max(0, ((t - start) / (end - start)) * 100)).toFixed(2)}%`;
   const shown = versions.filter((v) => Date.parse(v.createdAt) >= start && Date.parse(v.createdAt) <= end);
   const live = exposures.filter((e) => e.state !== 'dismissed');
-  const days = Math.max(1, Math.round((to - from) / 86_400_000));
+  // Within two days the dates alone do not tell the ends apart, so show the times.
+  const at = to - from < 2 * 86_400_000 ? dateTimeLabel : dateLabel;
   const n = (t: Tier) => live.filter((e) => e.tier === t).length;
   const correctionVersion = shown.find((v) => Math.abs(Date.parse(v.createdAt) - to) < 60_000)?.number;
 
@@ -68,7 +69,7 @@ export function Ribbon({ wrongSinceAt, wrongSinceVersion, correctedAt, versions,
       </div>
       <Box>
         <Text as="p">
-          The article was wrong from {dateLabel(wrongSinceAt)} (version {wrongSinceVersion}) to {dateLabel(correctedAt)}, {plural(days, 'day', 'days')}. In that window agents told{' '}
+          The article was wrong from {at(wrongSinceAt)} (version {wrongSinceVersion}) to {at(correctedAt)}, {duration(to - from)}. In that window agents told{' '}
           {plural(n('exact') + n('probable'), 'customer', 'customers')} the old value ({n('exact')} exact, {n('probable')} likely), and {plural(n('possible'), 'more request needs', 'more requests need')} a decision.
         </Text>
       </Box>

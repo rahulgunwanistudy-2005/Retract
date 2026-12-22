@@ -140,3 +140,12 @@ Atlaskit primitives write their spacing styles at run time. Forge's default cont
 that, so the deployed pages rendered with no gaps although the local build looked right. The
 manifest now allows `unsafe-inline` for styles only; scripts keep the default policy, and the app
 stays eligible for Runs on Atlassian.
+
+## D23 (22 Dec 2026): Account types come from the platform comment API
+The first live backfill read 54 requests and indexed nothing. The service desk comment API returns
+authors without `accountType`, so D16's rule saw no agents and, by design, skipped every reply. The
+simulated site had copied the assumed field, which is why the tests passed. The indexer now also
+reads `/rest/api/3/issue/{key}/comment`, which carries the type for the same comment ids under a
+scope the app already holds, and the simulated site returns exactly what the real one does. An
+author whose type is still unknown is skipped: missing a reply is better than calling a customer's
+own words something we told them.

@@ -22,21 +22,21 @@ export interface IssueInfo {
 }
 
 /**
- * Who wrote a comment, from what the JSM API exposes. A licensed (`atlassian`) account that is not
+ * Who wrote a comment, from the account type and the request's reporter. A licensed (`atlassian`) account that is not
  * the reporter is treated as an agent; the reporter and portal-only (`customer`) accounts are
- * customers. Probe 3 checks this against real requests (D16).
+ * customers (D16, D23).
  */
-export function authorKindOf(c: RequestComment, reporterId: string | null): AuthorKind {
+export function authorKindOf(c: RequestComment, reporterId: string | null, types: ReadonlyMap<string, string>): AuthorKind {
+  const accountType = (c.authorId && types.get(c.authorId)) ?? null;
   return classifyAuthor({
-    accountType: c.authorAccountType,
-    isServiceDeskAgent: c.authorAccountType === 'atlassian' && c.authorId !== null && c.authorId !== reporterId,
+    accountType,
+    isServiceDeskAgent: accountType === 'atlassian' && c.authorId !== null && c.authorId !== reporterId,
     isReporterOrParticipant: c.authorId !== null && c.authorId === reporterId,
   });
 }
 
-export function toIndexRow(issue: IssueInfo, c: RequestComment, reporterId: string | null, values: ValueOptions): CommentIndexRow {
+export function toIndexRow(issue: IssueInfo, c: RequestComment, authorKind: AuthorKind, values: ValueOptions): CommentIndexRow {
   const ic = indexComment(c.body, values);
-  const authorKind = authorKindOf(c, reporterId);
   // Windows around each value; a comment with no values keeps only its opening window.
   const spans = ic.values.length ? ic.values.map((v) => ({ start: v.start, end: v.end })) : [{ start: 0, end: 0 }];
   const snippets = evidenceSnippets(ic.text, spans);
@@ -68,15 +68,15 @@ export interface IndexIssueResult {
 export async function indexIssue(d: Deps, issue: IssueInfo, values?: ValueOptions): Promise<IndexIssueResult> {
   const opts = values ?? valueOptions(await settingsOf(d));
   const jira = jiraApp(d);
-  const [comments, reporterId] = await Promise.all([jira.allRequestComments(issue.issueKey), jira.requestReporter(issue.issueKey)]);
+  const [comments, reporterId, types] = await Promise.all([jira.allRequestComments(issue.issueKey), jira.requestReporter(issue.issueKey), jira.commentAuthorTypes(issue.issueKey)]);
   const now = d.now();
   const result: IndexIssueResult = { indexed: 0, unchanged: 0, removed: 0 };
   const existing = new Set(await commentIdsForIssue(d.db, issue.issueId));
   // Only comments told on the organisation's behalf are indexed; customer text is never stored.
-  const ours = comments.filter((c) => isToldByUs(authorKindOf(c, reporterId)));
+  const ours = comments.map((c) => ({ c, kind: authorKindOf(c, reporterId, types) })).filter((x) => isToldByUs(x.kind));
   const fresh: CommentIndexRow[] = [];
-  for (const c of ours) {
-    const row = toIndexRow(issue, c, reporterId, opts);
+  for (const { c, kind } of ours) {
+    const row = toIndexRow(issue, c, kind, opts);
     if (!existing.has(c.id)) {
       fresh.push(row);
       continue;
@@ -86,7 +86,7 @@ export async function indexIssue(d: Deps, issue: IssueInfo, values?: ValueOption
     else result.indexed++;
   }
   result.indexed += await insertNewComments(d.db, fresh, now);
-  const keep = new Set(ours.map((c) => c.id));
+  const keep = new Set(ours.map(({ c }) => c.id));
   for (const id of existing) {
     if (!keep.has(id)) {
       await removeComment(d.db, id);

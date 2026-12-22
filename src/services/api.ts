@@ -288,10 +288,11 @@ export async function actionExplainRetraction(d: Deps, c: Caller, retractionId: 
   const detail = await retractionDetail(d, c, retractionId.toUpperCase());
   if (!detail) return { error: 'No retraction with that id.' };
   const r = detail.retraction;
-  const days = Math.max(0, Math.round((Date.parse(r.correctedAt) - Date.parse(r.wrongSinceAt)) / 86_400_000));
+  const hours = Math.round((Date.parse(r.correctedAt) - Date.parse(r.wrongSinceAt)) / 3_600_000);
+  const lasted = hours < 1 ? 'less than an hour' : hours < 48 ? `about ${hours} hour(s)` : `${Math.round(hours / 24)} days`;
   const n = r.counts;
   const explanation = [
-    `${detail.pageVisible ? `"${r.page.title}"` : 'A restricted article'} said ${r.oldValue ?? 'something incorrect'} about ${r.subject || 'this topic'} from version ${r.wrongSinceVersion} (${day(r.wrongSinceAt)}) until it was corrected to ${r.newValue ?? 'the current text'} on ${day(r.correctedAt)}, a window of ${days} day(s).`,
+    `${detail.pageVisible ? `"${r.page.title}"` : 'A restricted article'} said ${r.oldValue ?? 'something incorrect'} about ${r.subject || 'this topic'} from version ${r.wrongSinceVersion} (${day(r.wrongSinceAt)}) until it was corrected to ${r.newValue ?? 'the current text'} on ${day(r.correctedAt)}, a window of ${lasted}.`,
     `Retract checked ${n.candidates} comments from that window and found ${n.exact} exact and ${n.probable} probable cases where an agent repeated it, plus ${n.possible} possible ones held for review.`,
     `${n.sent} correction(s) have been sent so far; nothing is sent without an agent approving it.`,
   ].join(' ');
