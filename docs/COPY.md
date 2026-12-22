@@ -36,6 +36,8 @@ a support team does.
 - Not configured: "Choose the knowledge base spaces and service projects to watch in Retract settings."
 - Panel, nothing found: "No outdated facts were found on this request."
 - Byline, nothing to review: "No fact changes on this page yet."
+- Byline, version not compared yet: "Reading the latest version for changed facts."
+- Not configured, for an agent: "Retract is not set up yet. Ask a Jira admin to choose the spaces and projects to watch."
 - Forbidden: "You need to be a {need} to do this."
 - Failed: "That did not work. Try again; if it keeps failing, check the app's logs."
 - Send failed: "Not sent ({error}). The draft is kept; approve it again to retry."

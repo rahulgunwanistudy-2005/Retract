@@ -1,7 +1,8 @@
 /** Confluence byline popup: the editor says whether each changed fact was wrong or the policy changed. */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Button from '@atlaskit/button/new';
 import Lozenge from '@atlaskit/lozenge';
+import Spinner from '@atlaskit/spinner';
 import { Inline, Stack, Text } from '@atlaskit/primitives';
 import { call } from '../api';
 import { MSG, dateLabel } from '../copy';
@@ -70,19 +71,51 @@ function Claim({ c, canEdit, onDone }: { c: PageClaim; canEdit: boolean; onDone:
   );
 }
 
+const POLL_MS = 2000;
+const POLL_LIMIT = 20;
+
 export function Byline() {
   const { result, reload } = useResolver<PageClaims>('pageClaims');
+  const [polled, setPolled] = useState<PageClaims | null>(null);
+  const [polls, setPolls] = useState(0);
+  const data = polled ?? (result?.ok ? result.data : null);
+  const reading = data?.reading ?? false;
+
+  useEffect(() => {
+    if (!reading || polls >= POLL_LIMIT) return;
+    const t = setTimeout(async () => {
+      const r = await call<PageClaims>('pageClaims', { polling: true });
+      if (r.ok) setPolled(r.data);
+      setPolls((n) => n + 1);
+    }, POLL_MS);
+    return () => clearTimeout(t);
+  }, [reading, polls]);
+
   if (!result) return <Loading label="Loading fact changes" />;
   if (!result.ok) return <Failure result={result} />;
-  const { monitored, canEdit, claims } = result.data;
+  const { monitored, canEdit, claims } = data!;
+
+  async function refresh() {
+    setPolled(null);
+    await reload();
+  }
+
   return (
     <main style={{ padding: 16, maxWidth: 520 }}>
+      {reading ? (
+        <div role="status">
+          <Inline space="space.100" alignBlock="center">
+            {polls < POLL_LIMIT ? <Spinner size="small" /> : null}
+            <Text color="color.text.subtle">{polls < POLL_LIMIT ? MSG.bylineReading : MSG.bylineReadingSlow}</Text>
+          </Inline>
+        </div>
+      ) : null}
       {!monitored ? (
         <Text as="p" color="color.text.subtle">{MSG.bylineNotMonitored}</Text>
       ) : claims.length === 0 ? (
-        <Text as="p" color="color.text.subtle">{MSG.bylineEmpty}</Text>
+        reading ? null : <Text as="p" color="color.text.subtle">{MSG.bylineEmpty}</Text>
       ) : (
-        claims.map((c) => <Claim key={c.id} c={c} canEdit={canEdit} onDone={() => void reload()} />)
+        claims.map((c) => <Claim key={c.id} c={c} canEdit={canEdit} onDone={() => void refresh()} />)
       )}
     </main>
   );

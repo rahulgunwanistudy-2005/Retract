@@ -319,6 +319,20 @@ describe.skipIf(!up)('services end to end', () => {
       expect(await api.retractionDetail(d, caller('agent-1'), '0'.repeat(32))).toBeNull();
     });
 
+    it('opening the byline reads an article edited before setup, once', async () => {
+      const pageId = '8811';
+      site.addVersion(pageId, '<p>Refunds take 5 days.</p>', iso(T0), { spaceId: '9', title: 'Refund timing' });
+      site.addVersion(pageId, '<p>Refunds take 9 days.</p>', iso(T0 + DAY), {});
+      const before = queue.length;
+      expect(await api.pageClaims(d, caller('agent-1'), pageId)).toMatchObject({ monitored: true, reading: true, claims: [] });
+      expect(queue.slice(before)).toEqual([{ type: 'ingest', pageId }]);
+      expect((await api.pageClaims(d, caller('agent-1'), pageId, true)).reading).toBe(true);
+      expect(queue).toHaveLength(before + 1);
+      await handleJob(d, queue.pop()!);
+      const after = await api.pageClaims(d, caller('agent-1'), pageId, true);
+      expect(after).toMatchObject({ reading: false, claims: [{ oldValue: '5 days', newValue: '9 days', status: 'pending' }] });
+    });
+
     it('page claims need view; classifying needs edit', async () => {
       const pc = await api.pageClaims(d, caller('agent-1'), PAGE_IDS.refunds);
       expect(pc.canEdit).toBe(true);

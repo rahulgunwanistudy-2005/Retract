@@ -91,6 +91,8 @@ export interface PageClaim {
 
 export interface PageClaims {
   monitored: boolean;
+  /** The latest version is still being compared with the one before it. */
+  reading: boolean;
   canEdit: boolean;
   claims: PageClaim[];
 }

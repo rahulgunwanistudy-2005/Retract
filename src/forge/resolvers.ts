@@ -34,7 +34,7 @@ define('retraction', (c, p) => api.retractionDetail(deps, c, s(p['id'])));
 define('pageClaims', (c, p, ctx) => {
   // The byline is bound to the page in its extension context; the payload id is only a fallback.
   const content = (ctx.extension?.['content'] ?? {}) as { id?: unknown };
-  return api.pageClaims(deps, c, s(content.id) || s(p['pageId']));
+  return api.pageClaims(deps, c, s(content.id) || s(p['pageId']), p['polling'] === true);
 });
 define('classify', (c, p) => {
   const decision = p['decision'];

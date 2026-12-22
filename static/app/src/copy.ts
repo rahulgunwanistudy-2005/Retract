@@ -38,6 +38,8 @@ export const MSG = {
   notConfigured: 'Choose the knowledge base spaces and service projects to watch in Retract settings.',
   notConfiguredAgent: 'Retract is not set up yet. Ask a Jira admin to choose the spaces and projects to watch.',
   panelEmpty: 'No outdated facts were found on this request.',
+  bylineReading: 'Reading the latest version for changed facts.',
+  bylineReadingSlow: 'Still reading this version. Close this and open it again in a minute.',
   bylineEmpty: 'No fact changes on this page yet.',
   bylineNotMonitored: 'Retract does not watch this space. A Jira admin can add it in Retract settings.',
   failed: "That did not work. Try again; if it keeps failing, check the app's logs.",

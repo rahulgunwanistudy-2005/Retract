@@ -154,13 +154,22 @@ export async function retractionDetail(d: Deps, c: Caller, retractionId: string)
 // ---------------------------------------------------------------------------------------------
 // Confluence byline: claims on this page for the editor
 
-export async function pageClaims(d: Deps, c: Caller, pageId: string) {
-  if (!(await canViewPage(c.confluence, pageId))) throw new Forbidden('view this page');
-  const [claims, canEdit, page] = await Promise.all([listClaimsForPage(d.db, pageId), c.confluence.canEdit(pageId), getPage(d.db, pageId)]);
-  const settings = await loadSettings(d.kv);
+/**
+ * The byline may open before the publish event has been handled, or on an article last edited before
+ * Retract was set up. When the stored copy is behind, queue the page and say so; `polling` calls
+ * only look, so one opening queues one job.
+ */
+export async function pageClaims(d: Deps, c: Caller, pageId: string, polling = false) {
+  const live = await c.confluence.getPage(pageId);
+  if (!live) throw new Forbidden('view this page');
+  const [claims, canEdit, page, settings] = await Promise.all([listClaimsForPage(d.db, pageId), c.confluence.canEdit(pageId), getPage(d.db, pageId), loadSettings(d.kv)]);
+  const monitored = settings.spaceIds.includes(live.spaceId);
+  const reading = monitored && (page?.lastIngestedVersion ?? 0) < live.version.number;
+  if (reading && !polling) await d.enqueue([{ type: 'ingest', pageId }]);
   const retractions = await listRetractions(d.db, { pageIds: [pageId], limit: 50 });
   return {
-    monitored: page !== null && settings.spaceIds.includes(page.spaceId),
+    monitored,
+    reading,
     canEdit,
     claims: claims.map((x) => ({
       id: x.id,
