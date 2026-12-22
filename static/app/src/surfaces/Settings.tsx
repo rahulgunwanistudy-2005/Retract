@@ -95,11 +95,9 @@ export function Settings() {
 
   return (
     <main className="rt-main">
+      {/* Jira already shows the page title above the frame. */}
+      <h1 className="rt-sr">Retract settings</h1>
       <Stack space="space.400">
-        <Heading size="large" as="h1">
-          Retract settings
-        </Heading>
-
         <Stack space="space.200">
           <Heading size="small" as="h2">
             What to watch

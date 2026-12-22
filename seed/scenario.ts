@@ -166,7 +166,9 @@ export const COMMENTS: SeedComment[] = [
   { id: 'u8', phase: 'wrong', author: 'agent', public: true, body: 'The Standard plan user limits are in our plan limits article; tell me if you need more seats on Standard.', labels: L(null, 'possible'), note: 'subject only' },
 ];
 
-export const NAMES = ['Sam', 'Priya', 'Alex', 'Jordan', 'Mei', 'Tomas', 'Ana', 'Kofi', 'Lena', 'Ravi'];
+/** Demo customers, invented for the scenario. Replies greet them by first name. */
+export const CUSTOMERS = ['Sam Whitlock', 'Priya Nair', 'Alex Moreno', 'Jordan Ellis', 'Mei Tanaka', 'Tomas Lindqvist', 'Ana Ferreira', 'Kofi Asante', 'Lena Vogt', 'Ravi Menon'];
+export const NAMES = CUSTOMERS.map((c) => c.split(' ')[0]!);
 
 // ---------------------------------------------------------------------------------------------
 // Rendering to ADF for the live seeder and the offline eval, so both see identical bodies.

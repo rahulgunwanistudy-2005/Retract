@@ -5,7 +5,7 @@ import Heading from '@atlaskit/heading';
 import Lozenge from '@atlaskit/lozenge';
 import SectionMessage from '@atlaskit/section-message';
 import { Inline, Stack, Text } from '@atlaskit/primitives';
-import { router } from '@forge/bridge';
+import { router, view } from '@forge/bridge';
 import { call } from '../api';
 import { MSG, SEND_RESULT, TIER, dateLabel, plural } from '../copy';
 import { useProgress, useResolver } from '../hooks';
@@ -18,6 +18,13 @@ import { Notice, type NoticeState } from '../components/Notice';
 
 const TIERS: Tier[] = ['exact', 'probable', 'possible'];
 const SEND_BATCH = 10;
+
+/** The admin page lives under this app's id and environment, which only the page context knows. */
+async function openSettings(): Promise<void> {
+  const { localId, environmentId } = await view.getContext();
+  const appId = /extension\/([0-9a-f-]{36})\//.exec(localId)?.[1];
+  if (appId) await router.open(`/jira/settings/apps/configure/${appId}/${environmentId}`);
+}
 
 function ListItem({ r, current, onPick }: { r: RetractionSummary; current: boolean; onPick: () => void }) {
   const open = r.counts.exact + r.counts.probable - r.counts.sent;
@@ -172,7 +179,10 @@ export function Home() {
       <main className="rt-main">
         {!o.configured ? (
           <SectionMessage appearance="information">
-            <p>{MSG.notConfigured}</p>
+            <Stack space="space.150" alignInline="start">
+              <p>{o.isAdmin ? MSG.notConfigured : MSG.notConfiguredAgent}</p>
+              {o.isAdmin ? <Button onClick={() => void openSettings()}>Open settings</Button> : null}
+            </Stack>
           </SectionMessage>
         ) : null}
         {current ? <Detail id={current} /> : o.configured ? <Text as="p" color="color.text.subtle">{MSG.noCorrections}</Text> : null}

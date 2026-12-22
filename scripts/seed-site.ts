@@ -4,18 +4,22 @@
  *
  *   export ATLASSIAN_SITE=https://<your-site>.atlassian.net
  *   export ATLASSIAN_EMAIL=<you>            # an agent on the service desk
- *   export ATLASSIAN_API_TOKEN=<token>      # id.atlassian.com > Security > API tokens
- *   export SEED_SPACE_KEY=KB                # an existing Confluence space Retract will watch
- *   export SEED_SERVICE_DESK_ID=1           # from the service project's portal settings
- *   export SEED_REQUEST_TYPE_ID=10          # a request type with Summary and Description
- *   export SEED_CUSTOMER_EMAIL='you+retract-{n}@example.com'   # {n} becomes 1, 2, 3...
- *   export SEED_PORTAL_ID=1                 # optional, for help-center article links
+ *   export ATLASSIAN_API_TOKEN=<token>      # optional: without it the script asks, with hidden input
  *   npm run seed
+ *
+ * It creates a "Help Center" space, a "Customer Support" service project and ten demo customers at
+ * example.com, then posts the scenario. To use an existing space or desk instead, also set:
+ *
+ *   export SEED_SPACE_KEY=KB
+ *   export SEED_SERVICE_DESK_ID=1 SEED_REQUEST_TYPE_ID=10 SEED_PORTAL_ID=1
+ *   export SEED_CUSTOMER_EMAIL='you+retract-{n}@example.com'   # {n} becomes 1 to 10
  *
  * Progress is saved to seed/.state.json; run again to resume after an interruption. Delete the
  * file to seed a fresh copy (rename or remove the old pages first, titles must be unique).
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createInterface } from 'node:readline';
+import { Writable } from 'node:stream';
 import { Http, type HttpResponse, type Transport } from '../src/platform/http';
 import { emptyState, seedSite, type SeedState } from '../seed/live';
 
@@ -29,12 +33,62 @@ const need = (k: string): string => {
 };
 
 const site = need('ATLASSIAN_SITE').replace(/\/+$/, '');
-const auth = 'Basic ' + Buffer.from(`${need('ATLASSIAN_EMAIL')}:${need('ATLASSIAN_API_TOKEN')}`).toString('base64');
-const emailTemplate = need('SEED_CUSTOMER_EMAIL');
+const email = need('ATLASSIAN_EMAIL');
+const emailTemplate = process.env['SEED_CUSTOMER_EMAIL'] ?? 'retract-demo-{n}@example.com';
 if (!emailTemplate.includes('{n}')) {
   console.error('SEED_CUSTOMER_EMAIL must contain {n}, for example you+retract-{n}@example.com');
   process.exit(1);
 }
+
+const basic = (token: string): string => 'Basic ' + Buffer.from(`${email}:${token}`).toString('base64');
+
+function askHidden(question: string): Promise<string> {
+  process.stdout.write(question);
+  const silent = new Writable({ write: (_chunk, _enc, done) => done() });
+  const rl = createInterface({ input: process.stdin, output: silent, terminal: true });
+  return new Promise((resolve, reject) => {
+    rl.on('SIGINT', () => {
+      rl.close();
+      reject(new Error('Cancelled'));
+    });
+    rl.question('', (answer) => {
+      rl.close();
+      process.stdout.write('\n');
+      resolve(answer.trim());
+    });
+  });
+}
+
+/** Null when the token works on this site, otherwise what to do about it. */
+async function tokenProblem(token: string): Promise<string | null> {
+  if (!token) return 'Nothing was pasted.';
+  const headers = { Authorization: basic(token), Accept: 'application/json' };
+  if ((await fetch(`${site}/rest/api/3/myself`, { headers })).ok) return null;
+  const { cloudId } = (await (await fetch(`${site}/_edge/tenant_info`)).json()) as { cloudId: string };
+  const scoped = await fetch(`https://api.atlassian.com/ex/jira/${cloudId}/rest/api/3/myself`, { headers });
+  if (scoped.ok || scoped.status === 403) return 'This is a token with scopes. Create one with the plain "Create API token" button instead.';
+  return `The site did not accept this token for ${email}. Copy it again, or create a new one with "Create API token" (${token.length} characters were read).`;
+}
+
+/** Confluence answers 404, not 401, to a rejected login, so the token is checked before any work. */
+async function readToken(): Promise<string> {
+  const fromEnv = process.env['ATLASSIAN_API_TOKEN'];
+  if (fromEnv) {
+    const problem = await tokenProblem(fromEnv);
+    if (!problem) return fromEnv;
+    console.error(problem);
+    process.exit(1);
+  }
+  for (;;) {
+    const token = await askHidden('Paste the API token (input is hidden), then press Enter: ');
+    const problem = await tokenProblem(token);
+    if (!problem) return token;
+    console.error(problem);
+  }
+}
+
+const auth = basic(await readToken());
+console.log('Token accepted.');
 
 const transport: Transport = async (_product, _as, p, req): Promise<HttpResponse> => {
   const res = await fetch(site + p, {
@@ -47,6 +101,8 @@ const transport: Transport = async (_product, _as, p, req): Promise<HttpResponse
   return { status: res.status, header: (n) => res.headers.get(n), text: async () => text };
 };
 
+const optional = (field: string, env: string): Record<string, string> => (process.env[env] ? { [field]: process.env[env]! } : {});
+
 const file = new URL('../seed/.state.json', import.meta.url);
 const state: SeedState = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as SeedState) : emptyState();
 
@@ -54,11 +110,11 @@ await seedSite(
   new Http(transport),
   {
     site,
-    spaceKey: need('SEED_SPACE_KEY'),
-    serviceDeskId: need('SEED_SERVICE_DESK_ID'),
-    requestTypeId: need('SEED_REQUEST_TYPE_ID'),
+    ...optional('spaceKey', 'SEED_SPACE_KEY'),
+    ...optional('serviceDeskId', 'SEED_SERVICE_DESK_ID'),
+    ...optional('requestTypeId', 'SEED_REQUEST_TYPE_ID'),
+    ...optional('portalId', 'SEED_PORTAL_ID'),
     customerEmail: (n) => emailTemplate.replace('{n}', String(n)),
-    ...(process.env['SEED_PORTAL_ID'] ? { portalId: process.env['SEED_PORTAL_ID'] } : {}),
   },
   state,
   {

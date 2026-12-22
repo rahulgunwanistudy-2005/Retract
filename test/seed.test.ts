@@ -4,8 +4,8 @@
  * pipeline reproduces the offline eval's tiers. This is what makes the judge demo trustworthy.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ARTICLES, COMMENTS } from '../seed/scenario';
-import { emptyState, seedSite, type SeedConfig, type SeedState } from '../seed/live';
+import { ARTICLES, COMMENTS, CUSTOMERS } from '../seed/scenario';
+import { emptyState, NEW_PROJECT, NEW_SPACE, seedSite, type SeedConfig, type SeedState } from '../seed/live';
 import { CORRECTIONS, DAY, runEval, T0 } from '../eval/offline';
 import { freshDb, tidbAvailable, type TestDb } from './helpers/tidb';
 import { FakeSite } from './helpers/fake-site';
@@ -22,7 +22,7 @@ import { listExposures } from '../src/db/retractions';
 
 const up = await tidbAvailable();
 const retry: RetryOptions = { maxAttempts: 3, baseDelayMs: 1, maxDelayMs: 2, budgetMs: 10, sleep: async () => undefined, random: () => 0.5 };
-const cfg: SeedConfig = { site: 'https://demo.atlassian.net', spaceKey: 'KB', serviceDeskId: '1', requestTypeId: '1', customerEmail: (n) => `customer-${n}@example.com`, portalId: '1' };
+const cfg: SeedConfig = { site: 'https://demo.atlassian.net', customerEmail: (n) => `customer-${n}@example.com` };
 
 describe.skipIf(!up)('live seeder', () => {
   const site = new FakeSite();
@@ -34,12 +34,18 @@ describe.skipIf(!up)('live seeder', () => {
   beforeAll(async () => {
     site.clock = new Date(T0).toISOString();
     site.autoAdvance = 60_000;
-    site.spaces.set('9', 'KB');
-    site.users.set('agent-1', { admin: true, agentProjects: ['DEMO'] });
+    site.users.set('agent-1', { admin: true, agentProjects: [NEW_PROJECT.key] });
     state = await seedSite(http, cfg, emptyState(), hooks);
     db = await freshDb();
   });
   afterAll(async () => db?.close());
+
+  it('creates its own space, project and customers, and picks a request type it can fill in', () => {
+    expect([...site.spaces.values()]).toEqual([NEW_SPACE.key]);
+    expect(site.projects.map((p) => p.key)).toEqual([NEW_PROJECT.key]);
+    expect(state.desk).toMatchObject({ requestTypeId: '21', projectKey: NEW_PROJECT.key });
+    expect([...site.customers.values()]).toEqual(CUSTOMERS.map((name) => ({ name, onDesk: true })));
+  });
 
   it('posts every article, request and agent reply once, in timeline order', async () => {
     expect(Object.keys(state.pages).sort()).toEqual(ARTICLES.map((a) => a.key).sort());
@@ -76,7 +82,7 @@ describe.skipIf(!up)('live seeder', () => {
     const drain = async () => {
       for (let i = 0; queue.length && i < 500; i++) await handleJob(d, queue.shift()!);
     };
-    await saveSettings(kv, { spaceIds: ['9'], projectKeys: ['DEMO'] });
+    await saveSettings(kv, { spaceIds: [state.spaceId!], projectKeys: [NEW_PROJECT.key] });
     await startBackfill(d, 'admin');
     await drain();
     for (const a of ARTICLES) await ingestPage(d, state.pages[a.key]!.id);

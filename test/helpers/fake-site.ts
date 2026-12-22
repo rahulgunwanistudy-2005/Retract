@@ -54,6 +54,8 @@ export class FakeSite {
   readonly spaces = new Map<string, string>();
   readonly requests = new Map<string, FakeRequest>();
   readonly users = new Map<string, FakeUser>();
+  readonly customers = new Map<string, { name: string; onDesk: boolean }>();
+  readonly projects: Array<{ id: string; key: string; name: string }> = [];
   currentUser = 'agent-1';
   clock = '2026-11-01T00:00:00.000Z';
   posts = 0;
@@ -106,6 +108,11 @@ export class FakeSite {
 
     if (product === 'confluence') {
       // /wiki/api/v2/pages/{id}[/versions] | /wiki/api/v2/spaces/{id}
+      if (url.pathname === '/wiki/rest/api/space' && method === 'POST') {
+        const id = String(this.nextId++);
+        this.spaces.set(id, (req.body as { key: string }).key);
+        return reply(200, { id: Number(id), key: (req.body as { key: string }).key });
+      }
       if (parts[3] === 'spaces' && !parts[4]) {
         return reply(200, { results: [...this.spaces].map(([id, key]) => ({ id, key, name: key })), _links: {} });
       }
@@ -153,15 +160,45 @@ export class FakeSite {
     }
 
     // Jira
+    if (url.pathname === '/rest/api/3/myself') return reply(200, { accountId: this.currentUser });
+    if (url.pathname === '/rest/api/3/project' && method === 'POST') {
+      const body = req.body as { key: string; name: string };
+      const project = { id: '10000', key: body.key, name: body.name };
+      this.projects.push(project);
+      return reply(201, { id: Number(project.id), key: project.key });
+    }
     if (parts[0] === 'rest' && parts[1] === 'servicedeskapi') {
+      if (parts[2] === 'customer' && method === 'POST') {
+        const body = req.body as { displayName: string; email: string };
+        const accountId = `customer:${body.email}`;
+        this.customers.set(accountId, { name: body.displayName, onDesk: false });
+        return reply(201, { accountId, displayName: body.displayName });
+      }
+      if (parts[2] === 'servicedesk' && parts[4] === 'customer' && method === 'POST') {
+        for (const id of (req.body as { accountIds: string[] }).accountIds) this.customers.get(id)!.onDesk = true;
+        return reply(204, null);
+      }
+      if (parts[2] === 'servicedesk' && parts[4] === 'requesttype' && !parts[5]) {
+        return reply(200, { values: [{ id: '20', name: 'Report a problem', portalId: parts[3] }, { id: '21', name: 'Ask a question', portalId: parts[3] }], isLastPage: true });
+      }
+      if (parts[2] === 'servicedesk' && parts[6] === 'field') {
+        const base = ['summary', 'description'].map((fieldId) => ({ fieldId, required: true }));
+        return reply(200, { requestTypeFields: parts[5] === '21' ? base : [...base, { fieldId: 'priority', required: true }] });
+      }
+      if (parts[2] === 'servicedesk' && this.projects.length) {
+        return reply(200, { values: this.projects.map((x, i) => ({ id: String(i + 1), projectId: x.id, projectKey: x.key, projectName: x.name })), isLastPage: true });
+      }
       if (parts[2] === 'servicedesk') {
         const keys = [...new Set([...this.requests.values()].map((r) => `${r.projectId}:${r.projectKey}`))];
         return reply(200, { values: keys.map((k, i) => ({ id: String(i + 1), projectId: k.split(':')[0], projectKey: k.split(':')[1], projectName: k.split(':')[1] })), isLastPage: true });
       }
       if (parts[2] === 'request' && !parts[3] && method === 'POST') {
         const body = req.body as { raiseOnBehalfOf: string; requestFieldValues: { summary: string } };
+        // The API takes an account id of a customer on the desk, not an email address.
+        if (!this.customers.get(body.raiseOnBehalfOf)?.onDesk) return reply(400, { errorMessage: 'not a customer of this service desk' });
         const n = this.requests.size + 1;
-        const created = this.addRequest({ id: String(70000 + n), key: `DEMO-${n}`, projectId: '10000', projectKey: 'DEMO', reporterId: `customer:${body.raiseOnBehalfOf}`, createdAt: this.tick() });
+        const projectKey = this.projects[0]?.key ?? 'DEMO';
+        const created = this.addRequest({ id: String(70000 + n), key: `${projectKey}-${n}`, projectId: '10000', projectKey, reporterId: body.raiseOnBehalfOf, createdAt: this.tick() });
         return reply(201, { issueId: created.id, issueKey: created.key });
       }
       const r = this.requests.get(parts[3]!);

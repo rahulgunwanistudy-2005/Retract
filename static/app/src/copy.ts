@@ -36,6 +36,7 @@ export const MSG = {
   backfillStarted: 'Backfill started.',
   noCorrections: "No corrections yet. When an editor marks a knowledge base fix as 'It was wrong', the affected requests show up here.",
   notConfigured: 'Choose the knowledge base spaces and service projects to watch in Retract settings.',
+  notConfiguredAgent: 'Retract is not set up yet. Ask a Jira admin to choose the spaces and projects to watch.',
   panelEmpty: 'No outdated facts were found on this request.',
   bylineEmpty: 'No fact changes on this page yet.',
   bylineNotMonitored: 'Retract does not watch this space. A Jira admin can add it in Retract settings.',

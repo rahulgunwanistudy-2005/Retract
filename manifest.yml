@@ -230,6 +230,10 @@ resources:
     path: rovo
 
 permissions:
+  content:
+    # Atlaskit primitives add their layout styles at run time.
+    styles:
+      - unsafe-inline
   scopes:
     - storage:app
     - read:jira-work

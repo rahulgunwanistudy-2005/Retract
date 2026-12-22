@@ -5,7 +5,7 @@ description: Use when drafting or reviewing a customer support reply for an Atla
 
 # Retract guard (MCP clients)
 
-This skill is for agents outside Atlassian (for example Claude Code or another MCP client) connected to the Retract MCP server at `https://mcp.atlassian.com/forge/<app id>`. A site admin must first allow external access for Retract under Atlassian Administration > Apps > Sites > your site > Connected apps. Tools run with your Atlassian permissions.
+This skill is for agents outside Atlassian (for example any MCP client) connected to the Retract MCP server at `https://mcp.atlassian.com/forge/<app id>`. A site admin must first allow external access for Retract under Atlassian Administration > Apps > Sites > your site > Connected apps. Tools run with your Atlassian permissions.
 
 ## Before sending a reply that states a fact
 
