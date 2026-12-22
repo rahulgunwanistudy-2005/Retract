@@ -21,9 +21,15 @@ and those customers still believe the old answer. Retract closes that gap:
    reviews, edits if needed, approves and sends. It posts as that agent, once, and audits every
    step. Nothing reaches a customer without a person's approval.
 
+![The Wrong Window ribbon: article versions, the time the article was wrong, and a tick for each of the 21 requests that got the old answer](docs/images/wrong-window.png)
+
+![The Confluence byline popup asking whether a changed fact was wrong or the policy changed](docs/images/was-it-wrong.png)
+
 Rovo gets the same knowledge. The **Retract Desk** agent and the `retract-guard` skill check a
 draft reply against corrected facts before it is sent, and the tools are available to external
 agents through Rovo MCP.
+
+![Retract Desk in Rovo flagging "30 days" in a draft reply and giving the current value](docs/images/rovo-check.png)
 
 ## Built on Atlassian
 
@@ -43,7 +49,8 @@ All figures come from scripts in this repository.
   scenario was written and labelled by the developer, so treat it as a regression gate, not an
   independent benchmark (D7 in [docs/DECISIONS.md](docs/DECISIONS.md)).
 - **Live site** (22 December 2026): the same scenario posted to a real Atlassian site gave 10 exact,
-  11 likely and 4 possible matches, the tiers the offline eval predicts.
+  11 likely and 4 possible matches, the tiers the offline eval predicts. It was run twice, once on
+  the development version and once on production, with the same result.
 - **Scale** (`npm run bench`): timings at 20,000 agent replies against TiDB are in
   [docs/BENCH.md](docs/BENCH.md).
 - **Tests**: 221 engine tests, plus repository, platform and end-to-end service tests against TiDB

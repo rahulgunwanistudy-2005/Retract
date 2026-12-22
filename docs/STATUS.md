@@ -19,8 +19,10 @@ classify, wrong window, scan, AI draft, approve, send, request panel, Rovo agent
   Forge SQL, and the last six Plan limits replies, which a dropped connection left unposted.
 - Tests: engine 221, backend 47, UI 4.
 
-- Production is deployed (2.0.0, eligible for Runs on Atlassian) and installed on the demo site in
-  Jira and Confluence. It has its own empty storage, so settings and indexing start from scratch.
+- **Production** (2.0.0, eligible for Runs on Atlassian) is installed on the demo site in Jira and
+  Confluence and has run the whole flow on a second copy of the scenario: 54 agent replies indexed,
+  10 exact, 11 likely and 4 possible matches, one correction approved and sent, the request panel
+  showing it as sent, and Retract Desk flagging "30 days" in a draft reply.
 
 **Next:** installation link, video, Devpost.
 
